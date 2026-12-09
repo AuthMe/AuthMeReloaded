@@ -160,7 +160,8 @@ public abstract class AbstractSpigotPlatformAdapter implements PlatformAdapter {
         try {
             return Bukkit.getServer().spigot().getConfig()
                 .getBoolean("settings.bungeecord", false);
-        } catch (Exception ignored) {
+        } catch (Exception | NoSuchMethodError ignored) {
+            // Server.Spigot#getConfig() was removed in Paper 26.4
             return false;
         }
     }

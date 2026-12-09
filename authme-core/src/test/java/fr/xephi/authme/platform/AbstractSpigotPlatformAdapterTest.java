@@ -5,16 +5,20 @@ import fr.xephi.authme.datasource.DataSource;
 import fr.xephi.authme.service.BukkitService;
 import fr.xephi.authme.service.PendingPremiumCache;
 import fr.xephi.authme.service.PremiumLoginVerifier;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Server;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.is;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 class AbstractSpigotPlatformAdapterTest {
@@ -38,6 +42,31 @@ class AbstractSpigotPlatformAdapterTest {
 
         // then
         assertThat(result, equalTo(bedSpawn));
+    }
+
+    @Test
+    void shouldReturnFalseForProxyForwardingWhenSpigotConfigApiIsMissing() {
+        // given: Paper 26.4+ removed Server.Spigot#getConfig()
+        AbstractSpigotPlatformAdapter adapter = new AbstractSpigotPlatformAdapter() {
+            @Override
+            public String getPlatformName() {
+                return "test";
+            }
+        };
+        Server server = mock(Server.class);
+        Server.Spigot spigot = mock(Server.Spigot.class);
+        given(server.spigot()).willReturn(spigot);
+        given(spigot.getConfig()).willThrow(new NoSuchMethodError("Server$Spigot.getConfig()"));
+
+        try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
+            bukkit.when(Bukkit::getServer).thenReturn(server);
+
+            // when
+            boolean result = adapter.isProxyForwardingEnabled();
+
+            // then
+            assertThat(result, is(false));
+        }
     }
 
     @Test
