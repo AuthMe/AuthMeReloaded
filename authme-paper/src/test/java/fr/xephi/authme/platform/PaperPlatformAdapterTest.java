@@ -12,12 +12,17 @@ import fr.xephi.authme.listener.PlayerOpenSignListener;
 import fr.xephi.authme.listener.ServerListener;
 import fr.xephi.authme.process.register.RegisterSecondaryArgument;
 import fr.xephi.authme.process.register.RegistrationType;
+import io.papermc.paper.configuration.ServerConfiguration;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Server;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerKickEvent;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 
 import java.util.List;
@@ -149,6 +154,26 @@ public class PaperPlatformAdapterTest {
 
         // then
         assertThat(reason, is("You were kicked"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    public void isProxyForwardingEnabledReturnsPaperServerConfigValue(boolean proxyEnabled) {
+        // given
+        Server server = mock(Server.class);
+        ServerConfiguration serverConfig = mock(ServerConfiguration.class);
+        given(server.getServerConfig()).willReturn(serverConfig);
+        given(serverConfig.isProxyEnabled()).willReturn(proxyEnabled);
+
+        try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
+            bukkit.when(Bukkit::getServer).thenReturn(server);
+
+            // when
+            boolean result = adapter.isProxyForwardingEnabled();
+
+            // then
+            assertThat(result, is(proxyEnabled));
+        }
     }
 }
 

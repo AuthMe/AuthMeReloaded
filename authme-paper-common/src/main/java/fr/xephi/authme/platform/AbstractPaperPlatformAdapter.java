@@ -7,6 +7,7 @@ import fr.xephi.authme.process.register.RegisterSecondaryArgument;
 import fr.xephi.authme.process.register.RegistrationType;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Listener;
@@ -111,10 +112,7 @@ public abstract class AbstractPaperPlatformAdapter extends AbstractSpigotPlatfor
 
     @Override
     public boolean isProxyForwardingEnabled() {
-        if (super.isProxyForwardingEnabled()) {
-            return true;
-        }
-        return isPaperVelocityForwardingEnabled();
+        return Bukkit.getServer().getServerConfig().isProxyEnabled();
     }
 
     private static boolean hasDialogApi() {
@@ -122,22 +120,6 @@ public abstract class AbstractPaperPlatformAdapter extends AbstractSpigotPlatfor
             Class.forName("io.papermc.paper.dialog.Dialog", false, AbstractPaperPlatformAdapter.class.getClassLoader());
             return true;
         } catch (ClassNotFoundException ignored) {
-            return false;
-        }
-    }
-
-    private static boolean isPaperVelocityForwardingEnabled() {
-        try {
-            // io.papermc.paper.configuration.GlobalConfiguration is Paper 1.18+
-            Class<?> cfg = Class.forName(
-                "io.papermc.paper.configuration.GlobalConfiguration",
-                false, AbstractPaperPlatformAdapter.class.getClassLoader());
-            Object instance = cfg.getMethod("get").invoke(null);
-            Object proxies = cfg.getField("proxies").get(instance);
-            Object velocity = proxies.getClass().getField("velocity").get(proxies);
-            Object enabled = velocity.getClass().getField("enabled").get(velocity);
-            return Boolean.TRUE.equals(enabled);
-        } catch (Exception ignored) {
             return false;
         }
     }
