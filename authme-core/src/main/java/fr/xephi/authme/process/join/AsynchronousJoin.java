@@ -163,6 +163,11 @@ public class AsynchronousJoin implements AsynchronousProcess {
         // a Velocity perform.login arriving just after the player cancelled the pre-join dialog
         // must win over the dialog cancel kick.
 
+        if (bungeeSender.isEnabled()) {
+            bukkitService.scheduleSyncDelayedTask(player,
+                () -> bungeeSender.sendQueuedPremiumNotifications(player), 5L);
+        }
+
         if (!validationService.fulfillsNameRestrictions(player)) {
             handlePlayerWithUnmetNameRestriction(player, ip);
             return;

@@ -4,8 +4,11 @@ import com.google.common.io.ByteArrayDataOutput;
 import com.google.common.io.ByteStreams;
 import fr.xephi.authme.AuthMe;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import fr.xephi.authme.ConsoleLogger;
 import fr.xephi.authme.initialization.SettingsDependent;
@@ -23,6 +26,7 @@ public class BungeeSender implements SettingsDependent {
     private final ConsoleLogger logger = ConsoleLoggerFactory.get(BungeeSender.class);
     private final AuthMe plugin;
     private final BukkitService bukkitService;
+    private final Map<String, byte[]> undeliveredPremiumNotifications = new LinkedHashMap<>();
 
     private boolean isEnabled;
     private String destinationServerOnLogin;
@@ -172,23 +176,50 @@ public class BungeeSender implements SettingsDependent {
         bukkitService.sendAuthMePluginMessage(carrier, out.toByteArray());
     }
 
+    /**
+     * Sends the premium notifications that could not be delivered because no player was online,
+     * using the given player as carrier. Does nothing if the carrier is no longer online.
+     *
+     * @param carrier the player used as message carrier
+     */
+    public void sendQueuedPremiumNotifications(Player carrier) {
+        if (!isEnabled || !plugin.isEnabled() || !carrier.isOnline()) {
+            return;
+        }
+        List<byte[]> payloads;
+        synchronized (undeliveredPremiumNotifications) {
+            if (undeliveredPremiumNotifications.isEmpty()) {
+                return;
+            }
+            payloads = new ArrayList<>(undeliveredPremiumNotifications.values());
+            undeliveredPremiumNotifications.clear();
+        }
+        logger.info("Sending " + payloads.size() + " queued premium notification(s) to the proxy");
+        payloads.forEach(payload -> bukkitService.sendAuthMePluginMessage(carrier, payload));
+    }
+
     private void sendPremiumNotification(MessageType type, String username) {
         if (!isEnabled || !plugin.isEnabled()) {
             return;
         }
-        Optional<? extends Player> carrier = bukkitService.getOnlinePlayers().stream().findFirst();
-        if (!carrier.isPresent()) {
-            logger.warning("Cannot send premium notification to proxy: no online player available as carrier."
-                + " Premium state may be stale on the proxy until the next full resync.");
-            return;
-        }
-        Player p = carrier.get();
+        String normalizedName = username.toLowerCase(Locale.ROOT);
         ByteArrayDataOutput out = ByteStreams.newDataOutput();
         out.writeUTF(type.getId());
-        out.writeUTF(username.toLowerCase(java.util.Locale.ROOT));
+        out.writeUTF(normalizedName);
         byte[] payload = out.toByteArray();
-        bukkitService.scheduleSyncTaskFromOptionallyAsyncTask(() ->
-            bukkitService.sendAuthMePluginMessage(p, payload));
+        bukkitService.scheduleSyncTaskFromOptionallyAsyncTask(() -> {
+            Optional<? extends Player> carrier = bukkitService.getOnlinePlayers().stream().findFirst();
+            if (carrier.isPresent()) {
+                bukkitService.sendAuthMePluginMessage(carrier.get(), payload);
+                return;
+            }
+            synchronized (undeliveredPremiumNotifications) {
+                undeliveredPremiumNotifications.remove(normalizedName);
+                undeliveredPremiumNotifications.put(normalizedName, payload);
+            }
+            logger.warning("Cannot send premium notification to proxy: no online player available as carrier."
+                + " It will be sent when the next player joins.");
+        });
     }
 
 }
