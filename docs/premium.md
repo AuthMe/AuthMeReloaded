@@ -27,10 +27,12 @@ and falls back to normal password authentication.
 
 ### 1. Install the required verification component
 
-- **Direct backend only:** install **PacketEvents 2.x** in `plugins/`
+- **Direct backend only:** install **PacketEvents 2.x** in `plugins/` (2.15.0 or newer on Minecraft 26.4+)
 - **Velocity proxy:** install **AuthMe Velocity**
 - **BungeeCord / Waterfall proxy:** install **AuthMe Bungee**
   - install **PacketEvents 2.x** on the proxy only if `premium.keepOfflineUuidCompatibility: true`
+    (2.15.0 or newer for Minecraft 26.4+ clients)
+- On Minecraft 26.4+, the proxy itself (Velocity, BungeeCord) must also be a build that supports 26.4
 
 ### 2. Enable premium mode in `config.yml`
 
