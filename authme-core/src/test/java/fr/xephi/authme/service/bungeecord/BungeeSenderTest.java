@@ -25,8 +25,11 @@ import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -165,5 +168,94 @@ class BungeeSenderTest {
         ByteArrayDataInput in1 = ByteStreams.newDataInput(payloads.get(1));
         assertEquals("premium.list.chunk", in1.readUTF());
         assertTrue(in1.readUTF().startsWith("1:1:"), "Second chunk should be last");
+    }
+
+    @Test
+    void shouldPickPremiumNotificationCarrierWhenTheMessageIsSent() {
+        BungeeSender sender = createEnabledSender();
+
+        sender.sendPremiumPendingSet("Bobby");
+
+        verify(bukkitService, never()).getOnlinePlayers();
+        given(bukkitService.getOnlinePlayers()).willReturn(List.of(carrier));
+        runScheduledSyncTask();
+        verify(bukkitService).sendAuthMePluginMessage(eq(carrier), payloadCaptor.capture());
+        assertPayload(payloadCaptor.getValue(), "premium.pending.set", "bobby");
+    }
+
+    @Test
+    void shouldQueuePremiumNotificationWithoutCarrierAndSendItOnNextJoin() {
+        BungeeSender sender = createEnabledSender();
+        given(bukkitService.getOnlinePlayers()).willReturn(List.of());
+        sender.sendPremiumPendingSet("Bobby");
+        runScheduledSyncTask();
+        verify(bukkitService, never()).sendAuthMePluginMessage(any(Player.class), any(byte[].class));
+
+        given(carrier.isOnline()).willReturn(true);
+        sender.sendQueuedPremiumNotifications(carrier);
+        sender.sendQueuedPremiumNotifications(carrier);
+
+        verify(bukkitService).sendAuthMePluginMessage(eq(carrier), payloadCaptor.capture());
+        assertPayload(payloadCaptor.getValue(), "premium.pending.set", "bobby");
+    }
+
+    @Test
+    void shouldKeepOnlyLatestQueuedPremiumNotificationPerPlayer() {
+        BungeeSender sender = createEnabledSender();
+        given(bukkitService.getOnlinePlayers()).willReturn(List.of());
+        sender.sendPremiumPendingSet("Bobby");
+        sender.sendPremiumSet("Alice");
+        sender.sendPremiumUnset("bobby");
+        runScheduledSyncTasks(3);
+
+        given(carrier.isOnline()).willReturn(true);
+        sender.sendQueuedPremiumNotifications(carrier);
+
+        verify(bukkitService, times(2)).sendAuthMePluginMessage(eq(carrier), payloadCaptor.capture());
+        assertPayload(payloadCaptor.getAllValues().get(0), "premium.set", "alice");
+        assertPayload(payloadCaptor.getAllValues().get(1), "premium.unset", "bobby");
+    }
+
+    @Test
+    void shouldKeepQueuedPremiumNotificationsWhenCarrierLeftBeforeSending() {
+        BungeeSender sender = createEnabledSender();
+        given(bukkitService.getOnlinePlayers()).willReturn(List.of());
+        sender.sendPremiumPendingSet("Bobby");
+        runScheduledSyncTask();
+        Player leftPlayer = mock(Player.class);
+        given(leftPlayer.isOnline()).willReturn(false);
+
+        sender.sendQueuedPremiumNotifications(leftPlayer);
+        given(carrier.isOnline()).willReturn(true);
+        sender.sendQueuedPremiumNotifications(carrier);
+
+        verify(bukkitService, never()).sendAuthMePluginMessage(eq(leftPlayer), any(byte[].class));
+        verify(bukkitService).sendAuthMePluginMessage(eq(carrier), payloadCaptor.capture());
+        assertPayload(payloadCaptor.getValue(), "premium.pending.set", "bobby");
+    }
+
+    private BungeeSender createEnabledSender() {
+        given(settings.getProperty(HooksSettings.BUNGEECORD)).willReturn(true);
+        given(settings.getProperty(HooksSettings.BUNGEECORD_SERVER)).willReturn("");
+        given(messenger.isOutgoingChannelRegistered(plugin, "BungeeCord")).willReturn(true);
+        given(messenger.isOutgoingChannelRegistered(plugin, "authme:main")).willReturn(true);
+        given(plugin.isEnabled()).willReturn(true);
+        return new BungeeSender(plugin, bukkitService, settings);
+    }
+
+    private void runScheduledSyncTask() {
+        runScheduledSyncTasks(1);
+    }
+
+    private void runScheduledSyncTasks(int count) {
+        ArgumentCaptor<Runnable> taskCaptor = ArgumentCaptor.forClass(Runnable.class);
+        verify(bukkitService, times(count)).scheduleSyncTaskFromOptionallyAsyncTask(taskCaptor.capture());
+        taskCaptor.getAllValues().forEach(Runnable::run);
+    }
+
+    private static void assertPayload(byte[] payload, String type, String argument) {
+        ByteArrayDataInput in = ByteStreams.newDataInput(payload);
+        assertEquals(type, in.readUTF());
+        assertEquals(argument, in.readUTF());
     }
 }
