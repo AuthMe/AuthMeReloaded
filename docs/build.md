@@ -4,7 +4,7 @@ This page documents the main build, test, and tooling commands used in this repo
 
 ## Requirements
 
-- JDK 17+ for `authme-core`, `authme-tools`, and `authme-spigot-legacy`
+- JDK 17+ for `authme-premium`, `authme-core`, `authme-tools`, and `authme-spigot-legacy`
 - JDK 21+ for the full multi-module build, including:
   - `authme-bungee`
   - `authme-spigot-1.21`
