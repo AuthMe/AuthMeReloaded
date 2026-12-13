@@ -22,8 +22,6 @@ import java.util.regex.Pattern;
 public class MojangApiService {
 
     private static final String PROFILE_URL = "https://api.mojang.com/users/profiles/minecraft/";
-    private static final String HAS_JOINED_URL =
-        "https://sessionserver.mojang.com/session/minecraft/hasJoined";
     private static final Pattern UUID_PATTERN =
         Pattern.compile("\"id\"\\s*:\\s*\"([0-9a-fA-F]{32})\"");
 
@@ -57,32 +55,6 @@ public class MojangApiService {
             return parseUuid(readBody(conn), username);
         } catch (IOException e) {
             logger.warning("Failed to contact Mojang profile API for '" + username + "': " + e.getMessage());
-            return Optional.empty();
-        }
-    }
-
-    /**
-     * Calls Mojang's {@code hasJoined} session endpoint to verify a premium login.
-     *
-     * @param username   the player name
-     * @param serverHash the Minecraft server hash (two's-complement SHA-1 hex)
-     * @return the Mojang online UUID on a valid session, or empty on any failure
-     */
-    public Optional<UUID> hasJoined(String username, String serverHash) {
-        try {
-            String url = HAS_JOINED_URL + "?username=" + username + "&serverId=" + serverHash;
-            HttpURLConnection conn = openGet(url);
-            int code = conn.getResponseCode();
-            if (code == HttpURLConnection.HTTP_NO_CONTENT || code == HttpURLConnection.HTTP_NOT_FOUND) {
-                return Optional.empty();
-            }
-            if (code != HttpURLConnection.HTTP_OK) {
-                logger.warning("Mojang hasJoined returned " + code + " for '" + username + "'");
-                return Optional.empty();
-            }
-            return parseUuid(readBody(conn), username);
-        } catch (IOException e) {
-            logger.warning("Failed to contact Mojang session server for '" + username + "': " + e.getMessage());
             return Optional.empty();
         }
     }

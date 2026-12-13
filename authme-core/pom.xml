@@ -16,6 +16,13 @@
     <description>AuthMe core business logic (not a standalone plugin)</description>
 
     <dependencies>
+        <dependency>
+            <groupId>fr.xephi</groupId>
+            <artifactId>authme-premium</artifactId>
+            <version>${project.version}</version>
+            <scope>compile</scope>
+        </dependency>
+
         <!-- Java Libraries -->
         <dependency>
             <groupId>ch.jalu</groupId>

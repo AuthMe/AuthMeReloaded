@@ -1,4 +1,4 @@
-package fr.xephi.authme.listener.packetevents;
+package fr.xephi.authme.premium.packetevents;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
