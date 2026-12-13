@@ -143,8 +143,10 @@ public class PremiumService implements HasCleanup {
     /**
      * Enables premium mode for the given player name, callable by an admin from the console or in-game.
      * Verifies that the feature is enabled, that the player is registered, that they don't already have premium,
-     * and that a Mojang account exists for the name. If an impostor (a player with the same name but a different
-     * UUID) is currently online, they are kicked before the premium UUID is saved.
+     * and that a Mojang account exists for the name. The Mojang UUID is saved directly only when the player is
+     * online with that UUID as a Mojang-issued (v4) UUID; otherwise the enrollment is held as pending and an
+     * online player is kicked, after the proxy has been notified, so the next connection confirms ownership.
+     * An online player whose Mojang-issued UUID differs is reported as an impostor.
      *
      * @param sender     the command sender (admin or console)
      * @param playerName the name of the player to enable premium for
@@ -173,21 +175,13 @@ public class PremiumService implements HasCleanup {
                 return;
             }
 
-            // If someone is online with that name but a different UUID, they are an impostor — kick them
+            // A UUID v4 is Mojang-issued (online mode or proxy forwarding): if it matches, the server/proxy
+            // already verified the player and the UUID is saved directly; if it differs, the online player
+            // is an impostor. An offline UUID v3 proves nothing either way, so the enrollment is held as
+            // pending until the player reconnects and the Mojang session check confirms ownership.
             Player onlinePlayer = bukkitService.getPlayerExact(playerName);
-            if (onlinePlayer != null && !mojangUuid.get().equals(onlinePlayer.getUniqueId())) {
-                String kickMsg = messages.retrieveSingle(onlinePlayer, MessageKey.PREMIUM_ADMIN_KICK_REASON);
-                bukkitService.scheduleSyncTaskFromOptionallyAsyncTask(onlinePlayer,
-                    () -> onlinePlayer.kickPlayer(kickMsg));
-                messages.send(sender, MessageKey.PREMIUM_ADMIN_IMPOSTOR_KICKED, playerName);
-            }
-
-            // If the online player has a UUID v4 equal to the Mojang UUID the server/proxy already
-            // verified their identity; save directly. Otherwise hold as pending and require the
-            // player to reconnect so the crypto Mojang session check can confirm ownership.
-            if (onlinePlayer != null
-                    && onlinePlayer.getUniqueId().version() == 4
-                    && mojangUuid.get().equals(onlinePlayer.getUniqueId())) {
+            boolean onlineWithMojangUuid = onlinePlayer != null && onlinePlayer.getUniqueId().version() == 4;
+            if (onlineWithMojangUuid && mojangUuid.get().equals(onlinePlayer.getUniqueId())) {
                 auth.setPremiumUuid(mojangUuid.get());
                 if (dataSource.updatePremiumUuid(auth)) {
                     playerCache.updatePlayerIfPresent(auth);
@@ -201,12 +195,17 @@ public class PremiumService implements HasCleanup {
                 Collection<String> evicted = pendingPremiumCache.addPending(playerName, mojangUuid.get());
                 evicted.forEach(bungeeSender::sendPremiumUnset);
                 bungeeSender.sendPremiumPendingSet(playerName);
-                messages.send(sender, MessageKey.PREMIUM_ADMIN_PENDING, playerName);
-                if (onlinePlayer != null) {
+                if (onlineWithMojangUuid) {
+                    String kickMsg = messages.retrieveSingle(onlinePlayer, MessageKey.PREMIUM_ADMIN_KICK_REASON);
+                    bukkitService.scheduleSyncTaskFromOptionallyAsyncTask(onlinePlayer,
+                        () -> onlinePlayer.kickPlayer(kickMsg));
+                    messages.send(sender, MessageKey.PREMIUM_ADMIN_IMPOSTOR_KICKED, playerName);
+                } else if (onlinePlayer != null) {
                     String kickMsg = messages.retrieveSingle(onlinePlayer, MessageKey.PREMIUM_PENDING_KICK);
                     bukkitService.scheduleSyncTaskFromOptionallyAsyncTask(onlinePlayer,
                         () -> onlinePlayer.kickPlayer(kickMsg));
                 }
+                messages.send(sender, MessageKey.PREMIUM_ADMIN_PENDING, playerName);
             }
         });
     }
