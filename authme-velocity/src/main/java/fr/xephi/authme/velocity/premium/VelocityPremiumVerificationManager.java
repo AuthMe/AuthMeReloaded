@@ -3,6 +3,7 @@ package fr.xephi.authme.velocity.premium;
 import com.velocitypowered.api.event.connection.PreLoginEvent;
 import com.velocitypowered.api.event.player.GameProfileRequestEvent;
 import com.velocitypowered.api.util.UuidUtils;
+import fr.xephi.authme.premium.VerifiedPremiumSessions;
 import org.slf4j.Logger;
 
 import java.util.Locale;
@@ -15,6 +16,8 @@ import java.util.function.Predicate;
 
 public final class VelocityPremiumVerificationManager {
 
+    private static final long VERIFIED_TTL_MS = 120_000L;
+
     private final Logger logger;
     private final Predicate<String> requiresVerification;
     private final Predicate<String> isPendingVerification;
@@ -22,7 +25,7 @@ public final class VelocityPremiumVerificationManager {
     private final BooleanSupplier keepOfflineUuidCompatibility;
     private final Predicate<String> isNameConnected;
     private final Set<String> pendingVerificationAttempted = ConcurrentHashMap.newKeySet();
-    private final ProxyPremiumLoginVerifier loginVerifier;
+    private final VerifiedPremiumSessions verifiedSessions = new VerifiedPremiumSessions(VERIFIED_TTL_MS);
     private boolean registered;
 
     public VelocityPremiumVerificationManager(Logger logger,
@@ -37,8 +40,6 @@ public final class VelocityPremiumVerificationManager {
         this.pendingVerificationFailureHandler = pendingVerificationFailureHandler;
         this.keepOfflineUuidCompatibility = keepOfflineUuidCompatibility;
         this.isNameConnected = isNameConnected;
-        this.loginVerifier = new ProxyPremiumLoginVerifier("authme-velocity-premium",
-            message -> this.logger.warn(message));
     }
 
     public void register() {
@@ -78,7 +79,7 @@ public final class VelocityPremiumVerificationManager {
                 normalizedName);
             return;
         }
-        loginVerifier.storeVerified(normalizedName, verifiedPremiumUuid);
+        verifiedSessions.store(normalizedName, verifiedPremiumUuid);
         pendingVerificationAttempted.remove(normalizedName);
         boolean rewrite = keepOfflineUuidCompatibility.getAsBoolean();
         logger.info("onGameProfileRequest: stored verified premium UUID {} for '{}' (keepOfflineUuidCompatibility={})",
@@ -95,11 +96,11 @@ public final class VelocityPremiumVerificationManager {
     }
 
     public UUID getVerifiedPremiumUuid(String normalizedName) {
-        return loginVerifier.getVerifiedUuid(normalizedName);
+        return verifiedSessions.get(normalizedName);
     }
 
     public void clearVerifiedPremium(String normalizedName) {
-        loginVerifier.clearVerified(normalizedName);
+        verifiedSessions.remove(normalizedName);
         pendingVerificationAttempted.remove(normalizedName);
     }
 
@@ -108,7 +109,7 @@ public final class VelocityPremiumVerificationManager {
             return;
         }
         registered = false;
-        loginVerifier.shutdown();
+        verifiedSessions.clear();
     }
 
     private static String normalize(String username) {
