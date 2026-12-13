@@ -13,6 +13,7 @@ import fr.xephi.authme.process.AsynchronousProcess;
 import fr.xephi.authme.security.PasswordSecurity;
 import fr.xephi.authme.service.BukkitService;
 import fr.xephi.authme.service.CommonService;
+import fr.xephi.authme.service.PendingPremiumCache;
 import fr.xephi.authme.service.TeleportationService;
 import fr.xephi.authme.service.bungeecord.BungeeSender;
 import fr.xephi.authme.service.bungeecord.MessageType;
@@ -56,6 +57,9 @@ public class AsynchronousUnregister implements AsynchronousProcess {
 
     @Inject
     private BungeeSender bungeeSender;
+
+    @Inject
+    private PendingPremiumCache pendingPremiumCache;
 
     AsynchronousUnregister() {
     }
@@ -123,6 +127,8 @@ public class AsynchronousUnregister implements AsynchronousProcess {
                 () -> bungeeSender.sendAuthMeBungeecordMessage(player, MessageType.LOGOUT));
         }
         playerCache.removePlayer(name);
+        pendingPremiumCache.removePending(name);
+        bungeeSender.sendPremiumUnset(name);
 
         // TODO: send an update when a messaging service will be implemented (UNREGISTER)
 

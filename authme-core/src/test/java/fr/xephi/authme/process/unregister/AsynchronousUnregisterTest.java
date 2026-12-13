@@ -11,6 +11,7 @@ import fr.xephi.authme.security.PasswordSecurity;
 import fr.xephi.authme.security.crypts.HashedPassword;
 import fr.xephi.authme.service.BukkitService;
 import fr.xephi.authme.service.CommonService;
+import fr.xephi.authme.service.PendingPremiumCache;
 import fr.xephi.authme.service.TeleportationService;
 import fr.xephi.authme.service.bungeecord.BungeeSender;
 import fr.xephi.authme.settings.commandconfig.CommandManager;
@@ -67,6 +68,8 @@ class AsynchronousUnregisterTest {
     private CommandManager commandManager;
     @Mock
     private BungeeSender bungeeSender;
+    @Mock
+    private PendingPremiumCache pendingPremiumCache;
 
     @BeforeAll
     static void initLogger() {
@@ -92,7 +95,8 @@ class AsynchronousUnregisterTest {
         // then
         verify(service).send(player, MessageKey.WRONG_PASSWORD);
         verify(passwordSecurity).comparePassword(userPassword, password, name);
-        verifyNoInteractions(dataSource, limboService, teleportationService, bukkitService, bungeeSender);
+        verifyNoInteractions(dataSource, limboService, teleportationService, bukkitService, bungeeSender,
+            pendingPremiumCache);
         verify(player, only()).getName();
     }
 
@@ -141,6 +145,8 @@ class AsynchronousUnregisterTest {
         verify(teleportationService).teleportOnJoin(player);
         verifyCalledUnregisterEventFor(player);
         verify(commandManager).runCommandsOnUnregister(player);
+        verify(pendingPremiumCache).removePending(name);
+        verify(bungeeSender).sendPremiumUnset(name);
     }
 
     @Test
@@ -225,7 +231,7 @@ class AsynchronousUnregisterTest {
         verify(passwordSecurity).comparePassword(userPassword, password, name);
         verify(dataSource).removeAuth(name);
         verify(service).send(player, MessageKey.ERROR);
-        verifyNoInteractions(teleportationService, bukkitService, bungeeSender);
+        verifyNoInteractions(teleportationService, bukkitService, bungeeSender, pendingPremiumCache);
     }
 
     @Test
@@ -278,6 +284,8 @@ class AsynchronousUnregisterTest {
         verify(teleportationService).teleportOnJoin(player);
         verifyCalledUnregisterEventFor(player);
         verify(commandManager).runCommandsOnUnregister(player);
+        verify(pendingPremiumCache).removePending(name);
+        verify(bungeeSender).sendPremiumUnset(name);
     }
 
     @Test
@@ -292,6 +300,8 @@ class AsynchronousUnregisterTest {
         // then
         verify(dataSource).removeAuth(name);
         verify(playerCache).removePlayer(name);
+        verify(pendingPremiumCache).removePending(name);
+        verify(bungeeSender).sendPremiumUnset(name);
         verifyNoInteractions(teleportationService);
         verifyCalledUnregisterEventFor(null);
     }
@@ -309,7 +319,7 @@ class AsynchronousUnregisterTest {
         // then
         verify(dataSource).removeAuth(name);
         verify(service).send(initiator, MessageKey.ERROR);
-        verifyNoInteractions(playerCache, teleportationService, bukkitService, bungeeSender);
+        verifyNoInteractions(playerCache, teleportationService, bukkitService, bungeeSender, pendingPremiumCache);
     }
 
     @SuppressWarnings("unchecked")
