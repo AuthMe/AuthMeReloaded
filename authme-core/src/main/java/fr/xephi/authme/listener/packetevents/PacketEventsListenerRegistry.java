@@ -1,9 +1,13 @@
 package fr.xephi.authme.listener.packetevents;
 
 import com.github.retrooper.packetevents.PacketEvents;
+import fr.xephi.authme.ConsoleLogger;
 import fr.xephi.authme.data.auth.PlayerCache;
 import fr.xephi.authme.datasource.DataSource;
+import fr.xephi.authme.output.ConsoleLoggerFactory;
 import fr.xephi.authme.platform.PacketInterceptionAdapter;
+import fr.xephi.authme.premium.MojangSessionClient;
+import fr.xephi.authme.premium.packetevents.PremiumVerificationPacketListener;
 import fr.xephi.authme.service.BukkitService;
 import fr.xephi.authme.service.PendingPremiumCache;
 import fr.xephi.authme.service.PremiumLoginVerifier;
@@ -62,8 +66,11 @@ public final class PacketEventsListenerRegistry implements PacketInterceptionAda
     public void registerPremiumVerification(DataSource dataSource, PremiumLoginVerifier verifier,
                                             PendingPremiumCache pendingPremiumCache, BukkitService bukkitService) {
         if (premiumVerificationPacketListener == null) {
-            premiumVerificationPacketListener =
-                new PremiumVerificationPacketListener(dataSource, verifier, pendingPremiumCache, bukkitService);
+            ConsoleLogger logger = ConsoleLoggerFactory.get(PremiumVerificationPacketListener.class);
+            premiumVerificationPacketListener = new PremiumVerificationPacketListener(
+                new BackendPremiumLoginHandler(dataSource, pendingPremiumCache, verifier,
+                    bukkitService::runTaskAsynchronously),
+                new MojangSessionClient(logger::warning), logger::warning);
         }
         PacketEvents.getAPI().getEventManager().registerListener(premiumVerificationPacketListener);
     }
@@ -72,6 +79,7 @@ public final class PacketEventsListenerRegistry implements PacketInterceptionAda
     public void unregisterPremiumVerification() {
         if (premiumVerificationPacketListener != null) {
             PacketEvents.getAPI().getEventManager().unregisterListener(premiumVerificationPacketListener);
+            premiumVerificationPacketListener.shutdown();
             premiumVerificationPacketListener = null;
         }
     }
