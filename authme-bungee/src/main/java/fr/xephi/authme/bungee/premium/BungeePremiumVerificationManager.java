@@ -1,6 +1,9 @@
 package fr.xephi.authme.bungee.premium;
 
 import com.github.retrooper.packetevents.PacketEvents;
+import fr.xephi.authme.premium.MojangSessionClient;
+import fr.xephi.authme.premium.VerifiedPremiumSessions;
+import fr.xephi.authme.premium.packetevents.PremiumVerificationPacketListener;
 import net.md_5.bungee.api.ProxyServer;
 
 import java.util.UUID;
@@ -11,14 +14,16 @@ import java.util.logging.Logger;
 
 public final class BungeePremiumVerificationManager implements PremiumVerificationManager {
 
+    private static final long VERIFIED_TTL_MS = 60_000L;
+
     private final ProxyServer proxyServer;
     private final Logger logger;
     private final Predicate<String> requiresVerification;
     private final Predicate<String> isPendingVerification;
     private final Consumer<String> pendingVerificationFailureHandler;
     private final BooleanSupplier keepOfflineUuidCompatibility;
-    private final ProxyPremiumLoginVerifier loginVerifier;
-    private ProxyPremiumVerificationPacketListener packetListener;
+    private final VerifiedPremiumSessions verifiedSessions = new VerifiedPremiumSessions(VERIFIED_TTL_MS);
+    private PremiumVerificationPacketListener packetListener;
     private boolean registered;
 
     public BungeePremiumVerificationManager(ProxyServer proxyServer, Logger logger,
@@ -32,7 +37,6 @@ public final class BungeePremiumVerificationManager implements PremiumVerificati
         this.isPendingVerification = isPendingVerification;
         this.pendingVerificationFailureHandler = pendingVerificationFailureHandler;
         this.keepOfflineUuidCompatibility = keepOfflineUuidCompatibility;
-        this.loginVerifier = new ProxyPremiumLoginVerifier("authme-bungee-premium", this.logger::warning);
     }
 
     @Override
@@ -53,9 +57,11 @@ public final class BungeePremiumVerificationManager implements PremiumVerificati
             logger.warning("PacketEvents is not loaded on the proxy; premium proxy verification stays disabled");
             return;
         }
-        packetListener = new ProxyPremiumVerificationPacketListener(
-            requiresVerification, isPendingVerification, pendingVerificationFailureHandler, loginVerifier,
-            name -> proxyServer.getPlayer(name) != null, logger::warning);
+        BungeePremiumLoginHandler handler = new BungeePremiumLoginHandler(requiresVerification,
+            isPendingVerification, pendingVerificationFailureHandler, name -> proxyServer.getPlayer(name) != null,
+            verifiedSessions, logger::warning);
+        packetListener = new PremiumVerificationPacketListener(handler, new MojangSessionClient(logger::warning),
+            logger::warning);
         PacketEvents.getAPI().getEventManager().registerListener(packetListener);
         registered = true;
         logger.info("Registered PacketEvents premium verification on the Bungee proxy");
@@ -63,23 +69,24 @@ public final class BungeePremiumVerificationManager implements PremiumVerificati
 
     @Override
     public UUID getVerifiedPremiumUuid(String normalizedName) {
-        return loginVerifier.getVerifiedUuid(normalizedName);
+        return verifiedSessions.get(normalizedName);
     }
 
     @Override
     public void clearVerifiedPremium(String normalizedName) {
-        loginVerifier.clearVerified(normalizedName);
+        verifiedSessions.remove(normalizedName);
     }
 
     @Override
     public void shutdown() {
         unregisterPacketListener();
-        loginVerifier.shutdown();
+        verifiedSessions.clear();
     }
 
     private void unregisterPacketListener() {
         if (registered && packetListener != null) {
             PacketEvents.getAPI().getEventManager().unregisterListener(packetListener);
+            packetListener.shutdown();
             packetListener = null;
             registered = false;
         }
