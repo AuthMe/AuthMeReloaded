@@ -62,6 +62,7 @@ public class PremiumVerificationPacketListener extends PacketListenerAbstract {
     private static final String[] ENCRYPT_ANCHORS = {"prepender", "frame-prepender-compress"};
     private static final String DECRYPT_HANDLER = "authme-decrypt";
     private static final String ENCRYPT_HANDLER = "authme-encrypt";
+    private static final int PROTOCOL_RETRY_RANGE = 8;
     private static final int LOOKUP_THREADS = 4;
     private static final int LOOKUP_QUEUE_CAPACITY = 32;
 
@@ -210,20 +211,56 @@ public class PremiumVerificationPacketListener extends PacketListenerAbstract {
     private void handleKeyExchangeResponse(PacketReceiveEvent event, User user, String connectionKey,
                                            PendingLogin<LoginStart> login) {
         ClientKeyResponse response = KeyExchangePackets.readEncryptionResponse(event);
-        String serverId;
+        int expectedProtocol = clientProtocolVersion(user);
+        String matchedServerId;
         try {
-            serverId = handshake.completeKeyExchange(connectionKey, response.publicKey(), response.signature(),
-                user.getClientVersion().getProtocolVersion());
+            matchedServerId = handshake.completeKeyExchange(connectionKey, response.publicKey(),
+                response.signature(), expectedProtocol);
         } catch (GeneralSecurityException e) {
-            fail(user, login.username(), "Key exchange failed: " + e.getMessage());
-            return;
+            matchedServerId = retryWithOtherProtocols(user, connectionKey, login, response, expectedProtocol, e);
+            if (matchedServerId == null) {
+                return;
+            }
         }
+        String serverId = matchedServerId;
         runLookup(user, login.username(), () -> {
             verifySession(login.username(), serverId);
             if (handshake.markOptionsSent(connectionKey)) {
                 KeyExchangePackets.sendApplyEncryption(user);
             }
         });
+    }
+
+    /**
+     * Tries the key exchange again with nearby protocol versions after a signature mismatch, since a translating
+     * layer (such as ViaVersion) can hide the version the client signed with. Logs what was found.
+     *
+     * @return the server id if a protocol version matched, or null once the connection has been failed
+     */
+    private String retryWithOtherProtocols(User user, String connectionKey, PendingLogin<LoginStart> login,
+                                           ClientKeyResponse response, int triedProtocol,
+                                           GeneralSecurityException originalError) {
+        String diagnostics = "tried protocol " + triedProtocol
+            + ", PacketEvents client=" + user.getClientVersion().getProtocolVersion()
+            + ", " + ViaProtocolLookup.describe(user.getChannel());
+        for (int protocol = triedProtocol - PROTOCOL_RETRY_RANGE; protocol <= triedProtocol + PROTOCOL_RETRY_RANGE;
+             protocol++) {
+            if (protocol == triedProtocol) {
+                continue;
+            }
+            try {
+                String serverId = handshake.completeKeyExchange(connectionKey, response.publicKey(),
+                    response.signature(), protocol);
+                warningLogger.accept("Key exchange of '" + login.username() + "' matched protocol " + protocol
+                    + " instead (" + diagnostics + ")");
+                return serverId;
+            } catch (GeneralSecurityException ignored) {
+                // try the next protocol version
+            }
+        }
+        fail(user, login.username(), "Key exchange failed: " + originalError.getMessage()
+            + " (" + diagnostics + ", no protocol in +/-" + PROTOCOL_RETRY_RANGE + " matched)");
+        return null;
     }
 
     private void handleOptionsApplied(PacketReceiveEvent event, User user, String username) {
@@ -315,6 +352,15 @@ public class PremiumVerificationPacketListener extends PacketListenerAbstract {
             handler.onVerificationCompleted(username, Optional.empty());
         }
         ChannelHelper.runInEventLoop(user.getChannel(), user::closeConnection);
+    }
+
+    /**
+     * Returns the protocol version the client signs the key exchange with: its own version, which differs from
+     * the one PacketEvents reports when ViaVersion translates the connection.
+     */
+    private static int clientProtocolVersion(User user) {
+        return ViaProtocolLookup.clientProtocolVersion(user.getChannel())
+            .orElseGet(() -> user.getClientVersion().getProtocolVersion());
     }
 
     private static String findHandler(ChannelPipeline pipeline, String[] names) {
