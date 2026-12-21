@@ -57,7 +57,6 @@ import java.util.regex.Pattern;
 public class PremiumVerificationPacketListener extends PacketListenerAbstract {
 
     private static final Pattern VALID_USERNAME = Pattern.compile("^[a-zA-Z0-9_]{2,16}$");
-    private static final int KEY_EXCHANGE_PROTOCOL_VERSION = 778;
     private static final String[] DECRYPT_ANCHORS = {"splitter", "frame-decoder"};
     private static final String[] ENCRYPT_ANCHORS = {"prepender", "frame-prepender-compress"};
     private static final String DECRYPT_HANDLER = "authme-decrypt";
@@ -131,7 +130,8 @@ public class PremiumVerificationPacketListener extends PacketListenerAbstract {
         }
         LoginStart loginStart = new LoginStart(user.getClientVersion(), wrapper.getPlayerUUID().orElse(null),
             wrapper.getSignatureData().orElse(null));
-        boolean keyExchange = event.getServerVersion().getProtocolVersion() >= KEY_EXCHANGE_PROTOCOL_VERSION;
+        boolean keyExchange =
+            event.getServerVersion().getProtocolVersion() >= PremiumHandshake.KEY_EXCHANGE_PROTOCOL_VERSION;
         event.setCancelled(true);
 
         check.whenComplete((required, error) -> {
