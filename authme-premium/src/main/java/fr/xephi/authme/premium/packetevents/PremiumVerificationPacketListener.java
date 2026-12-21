@@ -59,8 +59,8 @@ public class PremiumVerificationPacketListener extends PacketListenerAbstract {
     private static final Pattern VALID_USERNAME = Pattern.compile("^[a-zA-Z0-9_]{2,16}$");
     private static final String[] DECRYPT_ANCHORS = {"splitter", "frame-decoder"};
     private static final String[] ENCRYPT_ANCHORS = {"prepender", "frame-prepender-compress"};
-    private static final String DECRYPT_HANDLER = "authme-decrypt";
-    private static final String ENCRYPT_HANDLER = "authme-encrypt";
+    private static final String DECRYPT_HANDLER = "decrypt";
+    private static final String ENCRYPT_HANDLER = "encrypt";
     private static final int LOOKUP_THREADS = 4;
     private static final int LOOKUP_QUEUE_CAPACITY = 32;
 
