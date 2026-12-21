@@ -6,11 +6,11 @@ import fr.xephi.authme.data.auth.PlayerCache;
 import fr.xephi.authme.datasource.DataSource;
 import fr.xephi.authme.output.ConsoleLoggerFactory;
 import fr.xephi.authme.platform.PacketInterceptionAdapter;
-import fr.xephi.authme.premium.MojangSessionClient;
 import fr.xephi.authme.premium.packetevents.PremiumVerificationPacketListener;
 import fr.xephi.authme.service.BukkitService;
 import fr.xephi.authme.service.PendingPremiumCache;
 import fr.xephi.authme.service.PremiumLoginVerifier;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 /**
@@ -70,7 +70,7 @@ public final class PacketEventsListenerRegistry implements PacketInterceptionAda
             premiumVerificationPacketListener = new PremiumVerificationPacketListener(
                 new BackendPremiumLoginHandler(dataSource, pendingPremiumCache, verifier,
                     bukkitService::runTaskAsynchronously),
-                new MojangSessionClient(logger::warning), logger::warning);
+                ServerSessionClient.create(Bukkit.getServer(), logger::warning), logger::warning);
         }
         PacketEvents.getAPI().getEventManager().registerListener(premiumVerificationPacketListener);
     }
