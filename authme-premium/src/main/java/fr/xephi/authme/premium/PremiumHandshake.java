@@ -1,5 +1,6 @@
 package fr.xephi.authme.premium;
 
+import fr.xephi.authme.premium.SessionKeyExchange.Agreement;
 import fr.xephi.authme.premium.SessionKeyExchange.SessionKeys;
 
 import javax.crypto.Cipher;
@@ -24,7 +25,11 @@ public class PremiumHandshake<T> {
     /** Server id sent in the 26.4+ encryption request, which also enters the key derivation. */
     public static final String KEY_EXCHANGE_SERVER_ID = "server";
 
+    /** First protocol version using the key exchange (Minecraft 26.4). */
+    public static final int KEY_EXCHANGE_PROTOCOL_VERSION = 778;
+
     private static final long PENDING_TTL_MS = 30_000L;
+    private static final int PROTOCOL_SEARCH_RANGE = 64;
 
     private final SecureRandom secureRandom = new SecureRandom();
     private final KeyPair rsaKeyPair;
@@ -107,12 +112,13 @@ public class PremiumHandshake<T> {
      * Derives the session keys of a 26.4+ key exchange and checks the client's signature. The keys are kept
      * until {@link #takeAcknowledgedKeyExchange} is called.
      *
+     * @param reportedProtocolVersion the protocol version announced in the handshake
      * @return the server id for Mojang's {@code hasJoined} endpoint
      * @throws GeneralSecurityException if the client key is invalid, the signature does not match or the
      *                                  key exchange was already completed
      */
     public String completeKeyExchange(String connectionKey, byte[] clientPublicKey, byte[] signature,
-                                      int protocolVersion) throws GeneralSecurityException {
+                                      int reportedProtocolVersion) throws GeneralSecurityException {
         PendingLogin<T> login = pending.get(connectionKey);
         if (login == null || !login.usesKeyExchange()) {
             throw new GeneralSecurityException("No key exchange in progress");
@@ -120,13 +126,30 @@ public class PremiumHandshake<T> {
         if (login.sessionKeys() != null) {
             throw new GeneralSecurityException("Key exchange already completed");
         }
-        SessionKeys keys = SessionKeyExchange.deriveServerSide(login.keyPair(), KEY_EXCHANGE_SERVER_ID,
-            SessionKeyExchange.parsePublicKey(clientPublicKey), login.username(), protocolVersion, login.salt(), true);
-        if (!MessageDigest.isEqual(keys.integrityDigest(), signature)) {
-            throw new GeneralSecurityException("Key exchange signature mismatch");
-        }
+        Agreement agreement = SessionKeyExchange.agreeServerSide(login.keyPair(), KEY_EXCHANGE_SERVER_ID,
+            SessionKeyExchange.parsePublicKey(clientPublicKey), login.username(), login.salt(), true);
+        int protocolVersion = findSignedProtocolVersion(agreement, signature, reportedProtocolVersion);
+        SessionKeys keys = agreement.deriveKeys(protocolVersion);
         pending.put(connectionKey, login.withSessionKeys(keys));
         return keys.serverId();
+    }
+
+    private static int findSignedProtocolVersion(Agreement agreement, byte[] signature, int reportedProtocolVersion)
+        throws GeneralSecurityException {
+        if (agreement.isSignedWith(reportedProtocolVersion, signature)) {
+            return reportedProtocolVersion;
+        }
+        for (int distance = 1; distance <= Math.max(reportedProtocolVersion, PROTOCOL_SEARCH_RANGE); distance++) {
+            int newer = reportedProtocolVersion + distance;
+            if (distance <= PROTOCOL_SEARCH_RANGE && agreement.isSignedWith(newer, signature)) {
+                return newer;
+            }
+            int older = reportedProtocolVersion - distance;
+            if (older >= 0 && agreement.isSignedWith(older, signature)) {
+                return older;
+            }
+        }
+        throw new GeneralSecurityException("Key exchange signature mismatch");
     }
 
     /**

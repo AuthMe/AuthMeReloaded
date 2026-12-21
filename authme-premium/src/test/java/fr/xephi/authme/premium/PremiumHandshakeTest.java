@@ -2,12 +2,12 @@ package fr.xephi.authme.premium;
 
 import fr.xephi.authme.premium.PremiumHandshake.LegacySession;
 import fr.xephi.authme.premium.PremiumHandshake.PendingLogin;
+import fr.xephi.authme.premium.SessionKeyExchange.SessionKeys;
 import org.junit.jupiter.api.Test;
 
 import javax.crypto.Cipher;
 import java.math.BigInteger;
 import java.security.GeneralSecurityException;
-import java.security.KeyPair;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.UUID;
@@ -102,6 +102,50 @@ class PremiumHandshakeTest {
     }
 
     @Test
+    void shouldAcceptSignatureOfNewerClientThanReported() throws GeneralSecurityException {
+        // given
+        PendingLogin<UUID> login = handshake.start(CONNECTION, "Notch", null, true);
+        byte[] clientKey = SessionKeyExchange.generateKeyPair(new SecureRandom()).getPublic().getEncoded();
+        SessionKeys clientKeys = clientKeys(login, clientKey, 779);
+
+        // when
+        String serverId = handshake.completeKeyExchange(CONNECTION, clientKey, clientKeys.integrityDigest(), 778);
+
+        // then
+        assertThat(serverId, equalTo(clientKeys.serverId()));
+        assertThat(handshake.markOptionsSent(CONNECTION), equalTo(true));
+        assertMatchingKeys(handshake.takeAcknowledgedKeyExchange(CONNECTION).sessionKeys(), clientKeys);
+    }
+
+    @Test
+    void shouldAcceptSignatureOfOlderClientThanReported() throws GeneralSecurityException {
+        // given
+        PendingLogin<UUID> login = handshake.start(CONNECTION, "Notch", null, true);
+        byte[] clientKey = SessionKeyExchange.generateKeyPair(new SecureRandom()).getPublic().getEncoded();
+        SessionKeys clientKeys = clientKeys(login, clientKey, 774);
+
+        // when
+        handshake.completeKeyExchange(CONNECTION, clientKey, clientKeys.integrityDigest(), 778);
+
+        // then
+        assertThat(handshake.markOptionsSent(CONNECTION), equalTo(true));
+        assertMatchingKeys(handshake.takeAcknowledgedKeyExchange(CONNECTION).sessionKeys(), clientKeys);
+    }
+
+    @Test
+    void shouldRejectSignatureOfProtocolOutsideSearchRange() throws GeneralSecurityException {
+        // given
+        PendingLogin<UUID> login = handshake.start(CONNECTION, "Notch", null, true);
+        byte[] clientKey = SessionKeyExchange.generateKeyPair(new SecureRandom()).getPublic().getEncoded();
+        byte[] signature = clientKeys(login, clientKey, 778 + 65).integrityDigest();
+
+        // when / then
+        assertThrows(GeneralSecurityException.class,
+            () -> handshake.completeKeyExchange(CONNECTION, clientKey, signature, 778));
+        assertThat(handshake.markOptionsSent(CONNECTION), equalTo(false));
+    }
+
+    @Test
     void shouldRejectRepeatedKeyExchangeResponse() throws GeneralSecurityException {
         // given
         PendingLogin<UUID> login = handshake.start(CONNECTION, "Notch", null, true);
@@ -148,9 +192,20 @@ class PremiumHandshakeTest {
     }
 
     private static byte[] signature(PendingLogin<UUID> login, byte[] clientKey) throws GeneralSecurityException {
-        KeyPair serverKeyPair = login.keyPair();
-        return SessionKeyExchange.deriveServerSide(serverKeyPair, PremiumHandshake.KEY_EXCHANGE_SERVER_ID,
-            SessionKeyExchange.parsePublicKey(clientKey), login.username(), 778, login.salt(), true).integrityDigest();
+        return clientKeys(login, clientKey, 778).integrityDigest();
+    }
+
+    private static SessionKeys clientKeys(PendingLogin<UUID> login, byte[] clientKey, int protocolVersion)
+        throws GeneralSecurityException {
+        return SessionKeyExchange.deriveServerSide(login.keyPair(), PremiumHandshake.KEY_EXCHANGE_SERVER_ID,
+            SessionKeyExchange.parsePublicKey(clientKey), login.username(), protocolVersion, login.salt(), true);
+    }
+
+    private static void assertMatchingKeys(SessionKeys actual, SessionKeys expected) {
+        assertThat(actual.clientToServer(), equalTo(expected.clientToServer()));
+        assertThat(actual.clientToServerIv(), equalTo(expected.clientToServerIv()));
+        assertThat(actual.serverToClient(), equalTo(expected.serverToClient()));
+        assertThat(actual.serverToClientIv(), equalTo(expected.serverToClientIv()));
     }
 
     private byte[] rsaEncrypt(byte[] data) throws GeneralSecurityException {
