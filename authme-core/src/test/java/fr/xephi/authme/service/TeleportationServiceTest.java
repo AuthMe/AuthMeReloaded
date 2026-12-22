@@ -326,7 +326,7 @@ class TeleportationServiceTest {
         LimboPlayer limbo = mock(LimboPlayer.class);
 
         // when
-        teleportationService.teleportOnLogin(player, auth, limbo);
+        teleportationService.teleportOnLogin(player, auth, limbo, false);
 
         // then
         verifyNoInteractions(player, auth, limbo, bukkitService, spawnLoader);
@@ -348,7 +348,54 @@ class TeleportationServiceTest {
         setBukkitServiceToScheduleSyncEntityTaskFromOptionallyAsyncTask(bukkitService);
 
         // when
-        teleportationService.teleportOnLogin(player, auth, limbo);
+        teleportationService.teleportOnLogin(player, auth, limbo, false);
+
+        // then
+        verify(platformAdapter).teleportPlayer(player, spawn);
+    }
+
+    @Test
+    void shouldTeleportPlayerToFirstSpawnAfterFirstLogin() {
+        // given
+        given(settings.getProperty(RestrictionSettings.FORCE_SPAWN_LOCATION_AFTER_LOGIN)).willReturn(true);
+        Player player = mock(Player.class);
+        given(player.isOnline()).willReturn(true);
+        Location firstSpawn = mockLocation();
+        given(spawnLoader.getFirstSpawn()).willReturn(firstSpawn);
+        PlayerAuth auth = mock(PlayerAuth.class);
+        LimboPlayer limbo = mock(LimboPlayer.class);
+        Location limboLocation = mockLocation();
+        given(limboLocation.getWorld().getName()).willReturn("forced1");
+        given(limbo.getLocation()).willReturn(limboLocation);
+        setBukkitServiceToScheduleSyncEntityTaskFromOptionallyAsyncTask(bukkitService);
+
+        // when
+        teleportationService.teleportOnLogin(player, auth, limbo, true);
+
+        // then
+        verify(platformAdapter).teleportPlayer(player, firstSpawn);
+        verify(bukkitService).callEvent(any(FirstSpawnTeleportEvent.class));
+        verify(spawnLoader, never()).getSpawnLocation(player);
+    }
+
+    @Test
+    void shouldTeleportPlayerToSpawnAfterFirstLoginWithoutFirstSpawn() {
+        // given
+        given(settings.getProperty(RestrictionSettings.FORCE_SPAWN_LOCATION_AFTER_LOGIN)).willReturn(true);
+        Player player = mock(Player.class);
+        given(player.isOnline()).willReturn(true);
+        given(spawnLoader.getFirstSpawn()).willReturn(null);
+        Location spawn = mockLocation();
+        given(spawnLoader.getSpawnLocation(player)).willReturn(spawn);
+        PlayerAuth auth = mock(PlayerAuth.class);
+        LimboPlayer limbo = mock(LimboPlayer.class);
+        Location limboLocation = mockLocation();
+        given(limboLocation.getWorld().getName()).willReturn("forced1");
+        given(limbo.getLocation()).willReturn(limboLocation);
+        setBukkitServiceToScheduleSyncEntityTaskFromOptionallyAsyncTask(bukkitService);
+
+        // when
+        teleportationService.teleportOnLogin(player, auth, limbo, true);
 
         // then
         verify(platformAdapter).teleportPlayer(player, spawn);
@@ -369,7 +416,7 @@ class TeleportationServiceTest {
         given(limbo.getLocation()).willReturn(limboLocation);
 
         // when
-        teleportationService.teleportOnLogin(player, auth, limbo);
+        teleportationService.teleportOnLogin(player, auth, limbo, false);
 
         // then
         verify(platformAdapter, never()).teleportPlayer(eq(player), eq(spawn));
@@ -395,7 +442,7 @@ class TeleportationServiceTest {
         setBukkitServiceToScheduleSyncEntityTaskFromOptionallyAsyncTask(bukkitService);
 
         // when
-        teleportationService.teleportOnLogin(player, auth, limbo);
+        teleportationService.teleportOnLogin(player, auth, limbo, false);
 
         // then
         ArgumentCaptor<Location> locationCaptor = ArgumentCaptor.forClass(Location.class);
@@ -423,7 +470,7 @@ class TeleportationServiceTest {
         setBukkitServiceToScheduleSyncEntityTaskFromOptionallyAsyncTask(bukkitService);
 
         // when
-        teleportationService.teleportOnLogin(player, auth, limbo);
+        teleportationService.teleportOnLogin(player, auth, limbo, false);
 
         // then
         ArgumentCaptor<Location> locationCaptor = ArgumentCaptor.forClass(Location.class);
@@ -447,7 +494,7 @@ class TeleportationServiceTest {
             auth.getQuitLocZ(), 90.0f, 45.0f));
 
         // when
-        teleportationService.teleportOnLogin(player, auth, null);
+        teleportationService.teleportOnLogin(player, auth, null, false);
 
         // then
         verify(bukkitService).getWorld("myWorld");
@@ -473,7 +520,7 @@ class TeleportationServiceTest {
         setBukkitServiceToScheduleSyncEntityTaskFromOptionallyAsyncTask(bukkitService);
 
         // when
-        teleportationService.teleportOnLogin(player, auth, null);
+        teleportationService.teleportOnLogin(player, auth, null, false);
 
         // then
         ArgumentCaptor<Location> locationCaptor = ArgumentCaptor.forClass(Location.class);
@@ -499,7 +546,7 @@ class TeleportationServiceTest {
         setBukkitServiceToScheduleSyncEntityTaskFromOptionallyAsyncTask(bukkitService);
 
         // when
-        teleportationService.teleportOnLogin(player, auth, limbo);
+        teleportationService.teleportOnLogin(player, auth, limbo, false);
 
         // then
         verify(platformAdapter).teleportPlayer(player, limboLocation);
@@ -521,7 +568,7 @@ class TeleportationServiceTest {
         setBukkitServiceToScheduleSyncEntityTaskFromOptionallyAsyncTask(bukkitService);
 
         // when
-        teleportationService.teleportOnLogin(player, auth, limbo);
+        teleportationService.teleportOnLogin(player, auth, limbo, false);
 
         // then
         verify(platformAdapter).teleportPlayer(player, location);
@@ -538,7 +585,7 @@ class TeleportationServiceTest {
         LimboPlayer limbo = mock(LimboPlayer.class);
 
         // when
-        teleportationService.teleportOnLogin(player, auth, limbo);
+        teleportationService.teleportOnLogin(player, auth, limbo, false);
 
         // then
         verifyNoInteractions(platformAdapter);

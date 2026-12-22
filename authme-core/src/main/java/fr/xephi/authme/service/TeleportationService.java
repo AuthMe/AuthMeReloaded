@@ -180,8 +180,9 @@ public class TeleportationService implements Reloadable {
      * @param player the player
      * @param auth corresponding PlayerAuth object
      * @param limbo corresponding LimboPlayer object
+     * @param isFirstLogin true if this is the first time the player logged in
      */
-    public void teleportOnLogin(final Player player, PlayerAuth auth, LimboPlayer limbo) {
+    public void teleportOnLogin(final Player player, PlayerAuth auth, LimboPlayer limbo, boolean isFirstLogin) {
         if (settings.getProperty(RestrictionSettings.NO_TELEPORT)) {
             return;
         }
@@ -196,8 +197,15 @@ public class TeleportationService implements Reloadable {
 
         // The world in LimboPlayer is from where the player comes, before any teleportation by AuthMe
         if (mustForceSpawnAfterLogin(worldName)) {
-            logger.debug("Teleporting `{0}` to spawn because of 'force-spawn after login'", player.getName());
-            teleportToSpawn(player, true);
+            Location firstSpawn = isFirstLogin ? spawnLoader.getFirstSpawn() : null;
+            if (firstSpawn != null) {
+                logger.debug("Teleporting `{0}` to first spawn because of 'force-spawn after login'",
+                    player.getName());
+                performTeleportation(player, new FirstSpawnTeleportEvent(player, firstSpawn));
+            } else {
+                logger.debug("Teleporting `{0}` to spawn because of 'force-spawn after login'", player.getName());
+                teleportToSpawn(player, true);
+            }
         } else if (settings.getProperty(TELEPORT_UNAUTHED_TO_SPAWN)) {
             if (settings.getProperty(RestrictionSettings.SAVE_QUIT_LOCATION)) {
                 Location location = buildLocationFromAuth(player, auth);
