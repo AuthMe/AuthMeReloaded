@@ -15,6 +15,7 @@ import fr.xephi.authme.service.CommonService;
 import fr.xephi.authme.settings.properties.RegistrationSettings;
 import fr.xephi.authme.settings.properties.RestrictionSettings;
 import fr.xephi.authme.util.InternetProtocolUtils;
+import fr.xephi.authme.util.IpRangeUtils;
 import fr.xephi.authme.util.PlayerUtils;
 import org.bukkit.entity.Player;
 
@@ -118,6 +119,7 @@ public class AsyncRegister implements AsynchronousProcess {
         String ip = PlayerUtils.getPlayerIp(player);
         if (maxRegPerIp > 0
             && !InternetProtocolUtils.isLoopbackAddress(ip)
+            && !IpRangeUtils.matchesAny(ip, service.getProperty(RestrictionSettings.UNLIMITED_REGISTRATION_IPS))
             && !service.hasPermission(player, ALLOW_MULTIPLE_ACCOUNTS)) {
             List<String> otherAccounts = database.getAllAuthsByIp(ip);
             if (otherAccounts.size() >= maxRegPerIp) {
