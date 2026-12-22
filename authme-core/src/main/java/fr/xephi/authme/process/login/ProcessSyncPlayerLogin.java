@@ -133,7 +133,7 @@ public class ProcessSyncPlayerLogin implements SynchronousProcess {
             auth.setQuitLocation(player.getLocation());
         }
 
-        teleportationService.teleportOnLogin(player, auth, limbo);
+        teleportationService.teleportOnLogin(player, auth, limbo, isFirstLogin);
         teleportationService.clearOriginalJoinLocation(name);
 
         // We can now display the join message (if delayed)
