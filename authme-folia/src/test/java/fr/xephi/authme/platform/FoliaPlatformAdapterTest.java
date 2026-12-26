@@ -5,6 +5,7 @@ import fr.xephi.authme.listener.BlockListener;
 import fr.xephi.authme.listener.EntityListener;
 import fr.xephi.authme.listener.FoliaChatListener;
 import fr.xephi.authme.listener.FoliaPlayerSpawnLocationListener;
+import fr.xephi.authme.listener.PaperCommandTreeListener;
 import fr.xephi.authme.listener.PaperDialogFlowListener;
 import fr.xephi.authme.listener.PaperProxyAutoLoginListener;
 import fr.xephi.authme.listener.PaperLoginValidationListener;
@@ -84,6 +85,7 @@ public class FoliaPlatformAdapterTest {
             EntityListener.class,
             ServerListener.class,
             FoliaChatListener.class,
+            PaperCommandTreeListener.class,
             PaperDialogFlowListener.class,
             PaperProxyAutoLoginListener.class,
             FoliaPlayerSpawnLocationListener.class,
