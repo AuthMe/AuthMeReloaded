@@ -28,10 +28,10 @@ import java.util.function.BiFunction;
  * Registers AuthMe commands in the Paper-derived Brigadier tree while delegating
  * all execution to the existing command handler.
  */
-final class PaperBrigadierCommandRegistrar {
+public final class PaperBrigadierCommandRegistrar {
 
     private static final int COMMAND_SUCCESS = 1;
-    private static final String FALLBACK_ARGUMENT_NAME = "unparsed";
+    public static final String FALLBACK_ARGUMENT_NAME = "unparsed";
     private static final String EXTRA_ARGUMENTS_NAME = "extraArgs";
 
     private final BiFunction<CommandSender, List<String>, Boolean> commandExecutor;
