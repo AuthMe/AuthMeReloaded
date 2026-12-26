@@ -3,6 +3,7 @@ package fr.xephi.authme.platform;
 import fr.xephi.authme.listener.BlockListener;
 import fr.xephi.authme.listener.EntityListener;
 import fr.xephi.authme.listener.PaperChatListener;
+import fr.xephi.authme.listener.PaperCommandTreeListener;
 import fr.xephi.authme.listener.PaperDialogFlowListener;
 import fr.xephi.authme.listener.PaperProxyAutoLoginListener;
 import fr.xephi.authme.listener.PaperLoginValidationListener;
@@ -76,6 +77,7 @@ public class PaperPlatformAdapterTest {
             EntityListener.class,
             ServerListener.class,
             PaperChatListener.class,
+            PaperCommandTreeListener.class,
             PaperDialogFlowListener.class,
             PaperProxyAutoLoginListener.class,
             PaperPlayerSpawnLocationListener.class,
