@@ -2,6 +2,8 @@ package fr.xephi.authme.bungee;
 
 import com.google.common.io.ByteArrayDataOutput;
 import com.google.common.io.ByteStreams;
+import fr.xephi.authme.bungee.events.AuthMeBungeeLoginEvent;
+import fr.xephi.authme.bungee.events.AuthMeBungeeLogoutEvent;
 import net.md_5.bungee.api.ProxyServer;
 import net.md_5.bungee.api.config.ServerInfo;
 import net.md_5.bungee.api.connection.PendingConnection;
@@ -32,6 +34,8 @@ import java.util.Set;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -189,6 +193,7 @@ class BungeeProxyBridgeTest {
         given(proxyServer.getPlayer("alice")).willReturn(player);
         given(proxyServer.getServerInfo("limbo")).willReturn(nonAuthServerInfo);
 
+        stubEventsAllowed();
         BungeeProxyBridge bridge = new BungeeProxyBridge(
             proxyServer, logger, new BungeeProxyConfiguration(
                 Set.of("lobby"), false, true, Set.of("/login"), true, true,
@@ -233,8 +238,8 @@ class BungeeProxyBridgeTest {
         given(pluginMessageEvent.getData()).willReturn(createAuthMePayload("perform.login.ack", "Alice"));
         bridge.onPluginMessage(pluginMessageEvent);
 
-        // getPlayer called exactly once by sendAutoLoginIfAlreadySwitched (on login), not by any retry
-        verify(proxyServer, org.mockito.Mockito.times(1)).getPlayer("alice");
+        // getPlayer called twice: once by login event lookup, once by sendAutoLoginIfAlreadySwitched — not by any retry
+        verify(proxyServer, org.mockito.Mockito.times(2)).getPlayer("alice");
     }
 
     @Test
@@ -262,8 +267,8 @@ class BungeeProxyBridgeTest {
         given(sourceServer.getInfo()).willReturn(nonAuthServerInfo);
         bridge.onPluginMessage(pluginMessageEvent);
 
-        // getPlayer called exactly once by sendAutoLoginIfAlreadySwitched (on login from auth server), not by retries
-        verify(proxyServer, org.mockito.Mockito.times(1)).getPlayer("alice");
+        // getPlayer called twice: once by login event lookup, once by sendAutoLoginIfAlreadySwitched — not by retries
+        verify(proxyServer, org.mockito.Mockito.times(2)).getPlayer("alice");
     }
 
     @Test
@@ -378,7 +383,6 @@ class BungeeProxyBridgeTest {
         given(sourceServer.getInfo()).willReturn(authServerInfo);
         given(authServerInfo.getName()).willReturn("lobby");
         given(serverSwitchEvent.getPlayer()).willReturn(player);
-        given(player.getName()).willReturn("Alice");
         given(player.getServer()).willReturn(currentServer);
         given(currentServer.getInfo()).willReturn(nonAuthServerInfo);
         given(nonAuthServerInfo.getName()).willReturn("survival");
@@ -468,6 +472,7 @@ class BungeeProxyBridgeTest {
         given(currentServer.getInfo()).willReturn(nonAuthServerInfo);
         given(nonAuthServerInfo.getName()).willReturn("survival");
 
+        stubEventsAllowed();
         BungeeProxyBridge bridge = new BungeeProxyBridge(proxyServer, logger, createConfiguration(), new BungeeAuthenticationStore(), null);
         bridge.onPluginMessage(pluginMessageEvent);
 
@@ -527,6 +532,73 @@ class BungeeProxyBridgeTest {
     }
 
     @Test
+    void shouldFireLoginEventWhenPlayerAuthenticatesOnAuthServer() {
+        given(pluginMessageEvent.isCancelled()).willReturn(false);
+        given(pluginMessageEvent.getTag()).willReturn(BungeeProxyBridge.AUTHME_CHANNEL);
+        given(pluginMessageEvent.getSender()).willReturn(sourceServer);
+        given(pluginMessageEvent.getData()).willReturn(createAuthMePayload("login", "Alice"));
+        given(sourceServer.getInfo()).willReturn(authServerInfo);
+        given(authServerInfo.getName()).willReturn("lobby");
+        given(proxyServer.getPlayer("alice")).willReturn(player);
+        given(player.getServer()).willReturn(currentServer);
+        given(currentServer.getInfo()).willReturn(authServerInfo);
+
+        stubEventsAllowed();
+
+        BungeeProxyBridge bridge = new BungeeProxyBridge(proxyServer, logger, createConfiguration(), new BungeeAuthenticationStore(), null);
+        bridge.onPluginMessage(pluginMessageEvent);
+
+        ArgumentCaptor<AuthMeBungeeLoginEvent> eventCaptor = ArgumentCaptor.forClass(AuthMeBungeeLoginEvent.class);
+        verify(pluginManager).callEvent(eventCaptor.capture());
+        assertSame(player, eventCaptor.getValue().getPlayer());
+        assertFalse(eventCaptor.getValue().isPremium());
+    }
+
+    @Test
+    void shouldFirePremiumLoginEventWhenPremiumPlayerAuthenticatesOnAuthServer() {
+        given(pluginMessageEvent.isCancelled()).willReturn(false);
+        given(pluginMessageEvent.getTag()).willReturn(BungeeProxyBridge.AUTHME_CHANNEL);
+        given(pluginMessageEvent.getSender()).willReturn(sourceServer);
+        given(pluginMessageEvent.getData()).willReturn(
+            createAuthMePayload("premium.set", "Alice"),
+            createAuthMePayload("login", "Alice"));
+        given(sourceServer.getInfo()).willReturn(authServerInfo);
+        given(authServerInfo.getName()).willReturn("lobby");
+        given(proxyServer.getPlayer("alice")).willReturn(player);
+        given(player.getServer()).willReturn(currentServer);
+        given(currentServer.getInfo()).willReturn(authServerInfo);
+
+        stubEventsAllowed();
+
+        BungeeProxyBridge bridge = new BungeeProxyBridge(proxyServer, logger, createConfiguration(), new BungeeAuthenticationStore(), null);
+        bridge.onPluginMessage(pluginMessageEvent);
+        bridge.onPluginMessage(pluginMessageEvent);
+
+        ArgumentCaptor<AuthMeBungeeLoginEvent> eventCaptor = ArgumentCaptor.forClass(AuthMeBungeeLoginEvent.class);
+        verify(pluginManager).callEvent(eventCaptor.capture());
+        assertSame(player, eventCaptor.getValue().getPlayer());
+        assertTrue(eventCaptor.getValue().isPremium());
+    }
+
+    @Test
+    void shouldFireLogoutEventWhenPlayerLogsOut() {
+        given(pluginMessageEvent.isCancelled()).willReturn(false);
+        given(pluginMessageEvent.getTag()).willReturn(BungeeProxyBridge.AUTHME_CHANNEL);
+        given(pluginMessageEvent.getSender()).willReturn(sourceServer);
+        given(pluginMessageEvent.getData()).willReturn(createAuthMePayload("logout", "Alice"));
+        given(proxyServer.getPlayer("alice")).willReturn(player);
+
+        stubEventsAllowed();
+
+        BungeeProxyBridge bridge = new BungeeProxyBridge(proxyServer, logger, createConfiguration(), new BungeeAuthenticationStore(), null);
+        bridge.onPluginMessage(pluginMessageEvent);
+
+        ArgumentCaptor<AuthMeBungeeLogoutEvent> eventCaptor = ArgumentCaptor.forClass(AuthMeBungeeLogoutEvent.class);
+        verify(pluginManager).callEvent(eventCaptor.capture());
+        assertSame(player, eventCaptor.getValue().getPlayer());
+    }
+
+    @Test
     void shouldDiscardPremiumListWithMissingChunk() {
         given(pluginMessageEvent.isCancelled()).willReturn(false);
         given(pluginMessageEvent.getTag()).willReturn(BungeeProxyBridge.AUTHME_CHANNEL);
@@ -554,6 +626,11 @@ class BungeeProxyBridgeTest {
         return output.toByteArray();
     }
 
+    private void stubEventsAllowed() {
+        given(proxyServer.getPluginManager()).willReturn(pluginManager);
+        given(pluginManager.callEvent(any())).willAnswer(inv -> inv.getArgument(0));
+    }
+
     private static BungeeProxyConfiguration createConfiguration() {
         return new BungeeProxyConfiguration(
             Set.of("lobby"), false, true, Set.of("/login", "/register", "/l", "/reg", "/email", "/captcha", "/2fa", "/totp", "/log"),
@@ -563,7 +640,7 @@ class BungeeProxyBridgeTest {
     private static byte[] createAuthMePayload(String typeId, String playerName) {
         ByteArrayDataOutput output = ByteStreams.newDataOutput();
         output.writeUTF(typeId);
-        output.writeUTF(playerName.toLowerCase());
+        output.writeUTF(playerName);
         return output.toByteArray();
     }
 
