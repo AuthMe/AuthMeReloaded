@@ -1,5 +1,6 @@
 package fr.xephi.authme.platform;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -51,6 +52,14 @@ public record DialogWindowSpec(String title,
     public DialogWindowSpec withBody(String newBody) {
         return new DialogWindowSpec(title, inputs, primaryButtonLabel, secondaryButtonLabel,
             showSecondaryButton, canCloseWithEscape, secondaryButtonCommand, newBody, stackButtonsVertically);
+    }
+
+    /** Returns a copy of this spec with the given input added after the existing ones. */
+    public DialogWindowSpec withAdditionalInput(DialogInputSpec input) {
+        List<DialogInputSpec> newInputs = new ArrayList<>(inputs);
+        newInputs.add(input);
+        return new DialogWindowSpec(title, newInputs, primaryButtonLabel, secondaryButtonLabel,
+            showSecondaryButton, canCloseWithEscape, secondaryButtonCommand, body, stackButtonsVertically);
     }
 
     /** Returns the number of columns the dialog buttons should be arranged in. */
