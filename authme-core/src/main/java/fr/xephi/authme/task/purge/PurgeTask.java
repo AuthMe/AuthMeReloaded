@@ -89,7 +89,7 @@ class PurgeTask implements Runnable {
             }
         }
 
-        if (!toPurge.isEmpty() && playerPortion.isEmpty()) {
+        if (!toPurge.isEmpty() && currentPage * INTERVAL_CHECK >= offlinePlayers.length) {
             logger.info("Finished lookup of offlinePlayers. Begin looking purging player names only");
 
             //we went through all offlineplayers but there are still names remaining
@@ -102,7 +102,9 @@ class PurgeTask implements Runnable {
         }
 
         currentPage++;
-        purgeService.executePurge(playerPortion, namePortion);
+        if (!namePortion.isEmpty()) {
+            purgeService.executePurge(playerPortion, namePortion);
+        }
         if (currentPage % 20 == 0) {
             int completed = totalPurgeCount - toPurge.size();
             sendMessage("[AuthMe] Purge progress " + completed + '/' + totalPurgeCount);
