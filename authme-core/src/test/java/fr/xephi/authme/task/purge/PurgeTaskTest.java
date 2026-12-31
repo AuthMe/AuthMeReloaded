@@ -124,6 +124,26 @@ class PurgeTaskTest {
         assertRanPurgeWithNames("foxtrot");
     }
 
+    @Test
+    void shouldContinueWithNextPageIfNoPlayerOfAPageIsPurged() {
+        // given
+        Set<String> names = newHashSet("golf");
+        OfflinePlayer[] players = asArray(
+            mockOfflinePlayer("Alpha", false), mockOfflinePlayer("Bravo", false), mockOfflinePlayer("Charlie", false),
+            mockOfflinePlayer("Delta", false), mockOfflinePlayer("Echo", false), mockOfflinePlayer("Golf", false));
+        reset(purgeService, permissionsManager);
+        setPermissionsBehavior();
+        PurgeTask task = new PurgeTask(purgeService, permissionsManager, null, names, players);
+
+        // when
+        task.run();
+        task.run();
+
+        // then
+        verify(permissionsManager, never()).hasPermissionOffline(anyString(), eq(BYPASS_NODE));
+        assertRanPurgeWithPlayers(players[5]);
+    }
+
     /**
      * #1008: OfflinePlayer#getName may return null.
      */
