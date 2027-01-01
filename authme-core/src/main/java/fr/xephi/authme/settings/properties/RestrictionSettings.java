@@ -35,6 +35,14 @@ public final class RestrictionSettings implements SettingsHolder {
     public static final Property<Integer> MAX_REGISTRATION_PER_IP =
         newProperty("settings.restrictions.maxRegPerIp", 1);
 
+    @Comment({
+        "IP addresses or CIDR ranges that are not subject to maxRegPerIp,",
+        "e.g. for players sharing the same public IP (NAT).",
+        "Supports IPv4 and IPv6, e.g. \"203.0.113.10\", \"192.168.0.0/24\", \"2001:db8::/32\"",
+        "Hostnames are not supported. An empty list keeps the default behavior."})
+    public static final Property<List<String>> UNLIMITED_REGISTRATION_IPS =
+        newListProperty("settings.restrictions.unlimitedRegistrationIps");
+
     @Comment("Minimum allowed username length")
     public static final Property<Integer> MIN_NICKNAME_LENGTH =
         newProperty("settings.restrictions.minNicknameLength", 3);

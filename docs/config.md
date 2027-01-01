@@ -168,6 +168,11 @@ settings:
         # Max number of allowed registrations per IP
         # The value 0 means an unlimited number of registrations!
         maxRegPerIp: 1
+        # IP addresses or CIDR ranges that are not subject to maxRegPerIp,
+        # e.g. for players sharing the same public IP (NAT).
+        # Supports IPv4 and IPv6, e.g. "203.0.113.10", "192.168.0.0/24", "2001:db8::/32"
+        # Hostnames are not supported. An empty list keeps the default behavior.
+        unlimitedRegistrationIps: []
         # Minimum allowed username length
         minNicknameLength: 3
         # Maximum allowed username length

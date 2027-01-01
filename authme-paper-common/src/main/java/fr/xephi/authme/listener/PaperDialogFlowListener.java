@@ -28,6 +28,7 @@ import fr.xephi.authme.settings.properties.PremiumSettings;
 import fr.xephi.authme.settings.properties.RegistrationSettings;
 import fr.xephi.authme.settings.properties.RestrictionSettings;
 import fr.xephi.authme.util.InternetProtocolUtils;
+import fr.xephi.authme.util.IpRangeUtils;
 import io.papermc.paper.connection.PlayerConfigurationConnection;
 import io.papermc.paper.dialog.Dialog;
 import io.papermc.paper.dialog.DialogResponseView;
@@ -362,7 +363,10 @@ public class PaperDialogFlowListener implements Listener {
         if (clientAddress != null) {
             String ip = clientAddress.getAddress().getHostAddress();
             int maxRegPerIp = commonService.getProperty(RestrictionSettings.MAX_REGISTRATION_PER_IP);
-            if (maxRegPerIp > 0 && !InternetProtocolUtils.isLoopbackAddress(ip)) {
+            if (maxRegPerIp > 0
+                && !InternetProtocolUtils.isLoopbackAddress(ip)
+                && !IpRangeUtils.matchesAny(ip,
+                    commonService.getProperty(RestrictionSettings.UNLIMITED_REGISTRATION_IPS))) {
                 List<String> otherAccounts = dataSource.getAllAuthsByIp(ip);
                 if (otherAccounts.size() >= maxRegPerIp) {
                     String kickMessage = messages.retrieveSingle(playerName, MessageKey.MAX_REGISTER_EXCEEDED,

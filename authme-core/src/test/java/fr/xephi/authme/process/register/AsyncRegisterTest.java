@@ -21,11 +21,14 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.function.Function;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.only;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -147,6 +150,62 @@ class AsyncRegisterTest {
         // then
         verify(dataSource, only()).isAuthAvailable(name);
         verify(executor, only()).isRegistrationAdmitted(params);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void shouldAllowWhitelistedIpToBypassRegistrationLimit() {
+        // given
+        String name = "fredbert";
+        Player player = mockPlayerWithName(name);
+        TestHelper.mockIpAddressToPlayer(player, "203.0.113.10");
+        given(playerCache.isAuthenticated(name)).willReturn(false);
+        given(commonService.getProperty(RegistrationSettings.IS_ENABLED)).willReturn(true);
+        given(commonService.getProperty(RestrictionSettings.MAX_REGISTRATION_PER_IP)).willReturn(1);
+        given(commonService.getProperty(RestrictionSettings.UNLIMITED_REGISTRATION_IPS))
+            .willReturn(Collections.singletonList("203.0.113.0/24"));
+        given(dataSource.isAuthAvailable(name)).willReturn(false);
+        RegistrationExecutor executor = mock(RegistrationExecutor.class);
+        TwoFactorRegisterParams params = TwoFactorRegisterParams.of(player);
+        given(executor.isRegistrationAdmitted(params)).willReturn(false);
+        singletonStoreWillReturn(registrationExecutorStore, executor);
+
+        given(bukkitService.createAndCallEvent(any(Function.class)))
+            .willReturn(new AuthMeAsyncPreRegisterEvent(player, false));
+
+        // when
+        asyncRegister.register(RegistrationMethod.TWO_FACTOR_REGISTRATION, params);
+
+        // then
+        verify(dataSource, never()).getAllAuthsByIp(any(String.class));
+        verify(executor, only()).isRegistrationAdmitted(params);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void shouldApplyRegistrationLimitToNonWhitelistedIp() {
+        // given
+        String name = "gilbert";
+        Player player = mockPlayerWithName(name);
+        TestHelper.mockIpAddressToPlayer(player, "33.44.55.66");
+        given(playerCache.isAuthenticated(name)).willReturn(false);
+        given(commonService.getProperty(RegistrationSettings.IS_ENABLED)).willReturn(true);
+        given(commonService.getProperty(RestrictionSettings.MAX_REGISTRATION_PER_IP)).willReturn(1);
+        given(commonService.getProperty(RestrictionSettings.UNLIMITED_REGISTRATION_IPS))
+            .willReturn(Collections.singletonList("203.0.113.0/24"));
+        given(dataSource.isAuthAvailable(name)).willReturn(false);
+        given(dataSource.getAllAuthsByIp("33.44.55.66")).willReturn(Arrays.asList("otherplayer"));
+        TwoFactorRegisterParams params = TwoFactorRegisterParams.of(player);
+
+        given(bukkitService.createAndCallEvent(any(Function.class)))
+            .willReturn(new AuthMeAsyncPreRegisterEvent(player, false));
+
+        // when
+        asyncRegister.register(RegistrationMethod.TWO_FACTOR_REGISTRATION, params);
+
+        // then
+        verify(commonService).send(player, MessageKey.MAX_REGISTER_EXCEEDED, "1", "1", "otherplayer");
+        verifyNoInteractions(registrationExecutorStore);
     }
 
     private static Player mockPlayerWithName(String name) {
