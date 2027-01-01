@@ -541,6 +541,12 @@ public enum MessageKey {
     /** Register dialog email confirmation field label. */
     DIALOG_REGISTER_CONFIRM_EMAIL("dialog.register.confirm_email"),
 
+    /** Register dialog captcha field label. */
+    DIALOG_REGISTER_CAPTCHA("dialog.register.captcha", "%captcha_code"),
+
+    /** Error shown in the pre-join register dialog when the captcha was wrong. */
+    DIALOG_REGISTER_WRONG_CAPTCHA("dialog.register.wrong_captcha"),
+
     /** Register dialog submit button label. */
     DIALOG_REGISTER_BUTTON("dialog.register.button"),
 

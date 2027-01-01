@@ -168,6 +168,8 @@ dialog:
     confirm_password: '&fConfirmă parola'
     email: '&fE-mail'
     confirm_email: '&fConfirmă e-mailul'
+    captcha: '&fEnter this code: &e%captcha_code'
+    wrong_captcha: '&cWrong captcha, please enter the new code.'
     button: '&aÎnregistrează-te'
     canceled: '&cYou have canceled the registration.'
   two_factor:

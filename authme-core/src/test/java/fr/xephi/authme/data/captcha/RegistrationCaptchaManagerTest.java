@@ -60,6 +60,23 @@ class RegistrationCaptchaManagerTest {
     }
 
     @Test
+    void shouldVerifyCodeByPlayerName() {
+        // given
+        Settings settings = mock(Settings.class);
+        given(settings.getProperty(SecuritySettings.ENABLE_CAPTCHA_FOR_REGISTRATION)).willReturn(true);
+        given(settings.getProperty(SecuritySettings.CAPTCHA_LENGTH)).willReturn(12);
+        RegistrationCaptchaManager captchaManager = new RegistrationCaptchaManager(settings);
+        getCodeMap(captchaManager).put("test", "abc3");
+
+        // when / then
+        assertThat(captchaManager.checkCode("TeSt", null), equalTo(false));
+        assertThat(captchaManager.isCaptchaRequired("test"), equalTo(true));
+        String newCode = captchaManager.getCaptchaCodeOrGenerateNew("test");
+        assertThat(captchaManager.checkCode("TeSt", newCode), equalTo(true));
+        assertThat(captchaManager.isCaptchaRequired("test"), equalTo(false));
+    }
+
+    @Test
     void shouldGenerateAndRetrieveCode() {
         // given
         Settings settings = mock(Settings.class);

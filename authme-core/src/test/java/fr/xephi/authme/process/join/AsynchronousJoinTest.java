@@ -3,8 +3,10 @@ package fr.xephi.authme.process.join;
 import fr.xephi.authme.TestHelper;
 import fr.xephi.authme.data.ProxySessionManager;
 import fr.xephi.authme.data.auth.PlayerCache;
+import fr.xephi.authme.data.captcha.RegistrationCaptchaManager;
 import fr.xephi.authme.data.limbo.LimboService;
 import fr.xephi.authme.datasource.DataSource;
+import fr.xephi.authme.message.MessageKey;
 import fr.xephi.authme.platform.DialogAdapter;
 import fr.xephi.authme.platform.DialogInputSpec;
 import fr.xephi.authme.platform.DialogWindowSpec;
@@ -108,6 +110,8 @@ public class AsynchronousJoinTest {
     private PremiumService premiumService;
     @Mock
     private ProxyLoginRequestValidator proxyLoginRequestValidator;
+    @Mock
+    private RegistrationCaptchaManager registrationCaptchaManager;
 
     @BeforeAll
     public static void initLogger() {
@@ -141,6 +145,28 @@ public class AsynchronousJoinTest {
         verify(limboService).createLimboPlayer(player, true);
         verify(bukkitService).runTaskLater(eq(player), any(Runnable.class), eq(1L));
         verify(dialogAdapter).showLoginDialog(eq(player), any(DialogWindowSpec.class));
+    }
+
+    @Test
+    public void shouldAskForCaptchaInsteadOfShowingRegisterDialog() {
+        // given
+        Player player = mockPlayer("Bobby");
+        setUpRegisteredJoin(player);
+        given(database.isAuthAvailable("bobby")).willReturn(false);
+        given(service.getProperty(RegistrationSettings.FORCE)).willReturn(true);
+        given(service.getProperty(RestrictionSettings.REGISTER_TIMEOUT)).willReturn(30);
+        given(service.getProperty(RegistrationSettings.USE_DIALOG_UI)).willReturn(true);
+        given(dialogAdapter.isDialogSupported()).willReturn(true);
+        given(registrationCaptchaManager.isCaptchaRequired("Bobby")).willReturn(true);
+        given(registrationCaptchaManager.getCaptchaCodeOrGenerateNew("Bobby")).willReturn("a1b2c");
+
+        // when
+        asynchronousJoin.processJoin(player);
+
+        // then
+        verify(service).send(player, MessageKey.CAPTCHA_FOR_REGISTRATION_REQUIRED, "a1b2c");
+        verify(dialogAdapter, never()).showRegisterDialog(any(), any(), any(), any());
+        verify(dialogStateService, never()).markDialogOpen(player);
     }
 
     @Test

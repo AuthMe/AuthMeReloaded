@@ -42,7 +42,18 @@ public class RegistrationCaptchaManager implements CaptchaManager, SettingsDepen
 
     @Override
     public boolean checkCode(Player player, String code) {
-        String nameLower = player.getName().toLowerCase(Locale.ROOT);
+        return checkCode(player.getName(), code);
+    }
+
+    /**
+     * Same as {@link #checkCode(Player, String)} for a player who has not joined the server yet.
+     *
+     * @param name the name of the player to check
+     * @param code the supplied code
+     * @return true if the code matches, false otherwise
+     */
+    public boolean checkCode(String name, String code) {
+        String nameLower = name.toLowerCase(Locale.ROOT);
         boolean isCodeCorrect = captchaCodeStorage.checkCode(nameLower, code);
         if (isCodeCorrect) {
             verifiedNamesForRegistration.add(nameLower);

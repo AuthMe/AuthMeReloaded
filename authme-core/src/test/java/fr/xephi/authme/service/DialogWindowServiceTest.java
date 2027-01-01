@@ -1,5 +1,6 @@
 package fr.xephi.authme.service;
 
+import fr.xephi.authme.data.captcha.RegistrationCaptchaManager;
 import fr.xephi.authme.mail.EmailService;
 import fr.xephi.authme.message.MessageKey;
 import fr.xephi.authme.message.Messages;
@@ -40,6 +41,9 @@ class DialogWindowServiceTest {
 
     @Mock
     private EmailService emailService;
+
+    @Mock
+    private RegistrationCaptchaManager registrationCaptchaManager;
 
     @Test
     void shouldBuildPostJoinLoginDialogWithForgotPasswordButtonWhenEmailServiceConfigured() {
@@ -210,5 +214,28 @@ class DialogWindowServiceTest {
         assertThat(dialog.body(), is("error"));
         assertThat(dialog.showSecondaryButton(), is(true));
         assertThat(dialog.buttonColumns(), is(1));
+    }
+
+    @Test
+    void shouldAskForCaptchaInPreJoinRegisterDialogWhenRequired() {
+        // given
+        given(messages.retrieveSingle(eq("Bobby"), any(MessageKey.class)))
+            .willAnswer(invocation -> invocation.getArgument(1, MessageKey.class).getKey());
+        given(messages.retrieveSingle("Bobby", MessageKey.DIALOG_REGISTER_CAPTCHA, "a1b2c")).willReturn("Code: a1b2c");
+        given(commonService.getProperty(RegistrationSettings.PRE_JOIN_DIALOG_SHOW_CANCEL_BUTTON)).willReturn(true);
+        given(commonService.getProperty(RegistrationSettings.PRE_JOIN_DIALOG_ALLOW_CLOSE_WITH_ESCAPE)).willReturn(true);
+        given(commonService.getProperty(RegistrationSettings.DIALOG_SHOW_BODY)).willReturn(false);
+        given(commonService.getProperty(RegistrationSettings.DIALOG_STACK_BUTTONS_VERTICALLY)).willReturn(false);
+        given(registrationCaptchaManager.isCaptchaRequired("Bobby")).willReturn(true);
+        given(registrationCaptchaManager.getCaptchaCodeOrGenerateNew("Bobby")).willReturn("a1b2c");
+
+        // when
+        DialogWindowSpec dialog = dialogWindowService.createPreJoinRegisterDialog(
+            "Bobby", RegistrationType.PASSWORD, RegisterSecondaryArgument.CONFIRMATION);
+
+        // then
+        assertThat(dialog.inputs().stream().map(input -> input.id()).toList(),
+            contains("password", "confirm", "captcha"));
+        assertThat(dialog.inputs().get(2).label(), is("Code: a1b2c"));
     }
 }

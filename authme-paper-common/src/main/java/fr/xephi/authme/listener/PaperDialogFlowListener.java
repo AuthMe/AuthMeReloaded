@@ -7,6 +7,7 @@ import fr.xephi.authme.data.TempbanManager;
 import fr.xephi.authme.data.auth.PlayerAuth;
 import fr.xephi.authme.data.auth.PlayerCache;
 import fr.xephi.authme.data.captcha.LoginCaptchaManager;
+import fr.xephi.authme.data.captcha.RegistrationCaptchaManager;
 import fr.xephi.authme.datasource.DataSource;
 import fr.xephi.authme.message.MessageKey;
 import fr.xephi.authme.message.Messages;
@@ -97,6 +98,9 @@ public class PaperDialogFlowListener implements Listener {
 
     @Inject
     private LoginCaptchaManager loginCaptchaManager;
+
+    @Inject
+    private RegistrationCaptchaManager registrationCaptchaManager;
 
     @Inject
     private TempbanManager tempbanManager;
@@ -355,6 +359,14 @@ public class PaperDialogFlowListener implements Listener {
                                           String playerName, DialogResponseView dialogResponseView) {
         if (dialogResponseView == null) {
             completeRegisterResponse(sessionId, null);
+            return;
+        }
+
+        String captcha = dialogResponseView.getText("captcha");
+        if (registrationCaptchaManager.isCaptchaRequired(playerName)
+            && !registrationCaptchaManager.checkCode(playerName, captcha == null ? null : captcha.trim())) {
+            showRegisterDialogWithError(connection, playerName,
+                messages.retrieveSingle(playerName, MessageKey.DIALOG_REGISTER_WRONG_CAPTCHA));
             return;
         }
 

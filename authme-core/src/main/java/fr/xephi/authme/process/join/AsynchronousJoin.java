@@ -4,6 +4,7 @@ import fr.xephi.authme.ConsoleLogger;
 import fr.xephi.authme.data.ProxySessionManager;
 import fr.xephi.authme.data.auth.PlayerAuth;
 import fr.xephi.authme.data.auth.PlayerCache;
+import fr.xephi.authme.data.captcha.RegistrationCaptchaManager;
 import fr.xephi.authme.data.limbo.LimboService;
 import fr.xephi.authme.datasource.DataSource;
 import fr.xephi.authme.events.ProtectInventoryEvent;
@@ -140,6 +141,9 @@ public class AsynchronousJoin implements AsynchronousProcess {
 
     @Inject
     private RecoveryCodeService recoveryCodeService;
+
+    @Inject
+    private RegistrationCaptchaManager registrationCaptchaManager;
 
     AsynchronousJoin() {
     }
@@ -352,6 +356,13 @@ public class AsynchronousJoin implements AsynchronousProcess {
             || playerCache.isAuthenticated(player.getName())
             || !service.getProperty(RegistrationSettings.USE_DIALOG_UI)
             || !dialogAdapter.isDialogSupported()) {
+            return;
+        }
+
+        if (!isAuthAvailable && registrationCaptchaManager.isCaptchaRequired(player.getName())) {
+            // /register refuses until the captcha is solved; CaptchaCommand shows the dialog afterwards
+            service.send(player, MessageKey.CAPTCHA_FOR_REGISTRATION_REQUIRED,
+                registrationCaptchaManager.getCaptchaCodeOrGenerateNew(player.getName()));
             return;
         }
 

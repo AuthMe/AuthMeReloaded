@@ -7,6 +7,7 @@ import fr.xephi.authme.data.ProxySessionManager;
 import fr.xephi.authme.data.TempbanManager;
 import fr.xephi.authme.data.auth.PlayerCache;
 import fr.xephi.authme.data.captcha.LoginCaptchaManager;
+import fr.xephi.authme.data.captcha.RegistrationCaptchaManager;
 import fr.xephi.authme.message.MessageKey;
 import fr.xephi.authme.message.Messages;
 import fr.xephi.authme.platform.DialogInputSpec;
@@ -57,6 +58,7 @@ import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willAnswer;
 import static org.mockito.Mockito.lenient;
@@ -93,6 +95,7 @@ public class PaperDialogFlowListenerTest {
         setField(listener, "validationService", validationService);
         setField(listener, "dialogWindowService", dialogWindowService);
         setField(listener, "preJoinDialogService", preJoinDialogService);
+        setField(listener, "registrationCaptchaManager", mock(RegistrationCaptchaManager.class));
 
         given(commonService.getProperty(RegistrationSettings.REGISTRATION_TYPE)).willReturn(RegistrationType.PASSWORD);
         given(commonService.getProperty(RegistrationSettings.REGISTER_SECOND_ARGUMENT))
@@ -127,6 +130,41 @@ public class PaperDialogFlowListenerTest {
             verify(connection).getAudience();
             verify(preJoinDialogService, never()).storePendingPasswordRegistration(anyLong(), any(), any());
         }
+    }
+
+    @Test
+    public void shouldKeepPreJoinRegisterDialogOpenWhenCaptchaIsWrong() throws Exception {
+        PreJoinRegisterSetup setup = new PreJoinRegisterSetup();
+        given(setup.registrationCaptchaManager.isCaptchaRequired("Bobby")).willReturn(true);
+        given(setup.registrationCaptchaManager.checkCode("Bobby", "wrong")).willReturn(false);
+        given(setup.messages.retrieveSingle("Bobby", MessageKey.DIALOG_REGISTER_WRONG_CAPTCHA))
+            .willReturn("Wrong captcha!");
+        given(setup.dialogWindowService.createPreJoinRegisterDialog("Bobby", RegistrationType.PASSWORD,
+            RegisterSecondaryArgument.CONFIRMATION)).willReturn(
+            new DialogWindowSpec("Register", List.of(), "Register", "Cancel", false, false, null));
+
+        try (var helperStatic = mockStatic(PaperDialogHelper.class)) {
+            setup.listener.onPlayerCustomClick(setup.submitEvent("wrong"));
+
+            helperStatic.verify(() -> PaperDialogHelper.createPreJoinRegisterDialog(
+                argThat(dialog -> "Wrong captcha!".equals(dialog.body()))));
+        }
+        assertThat("future must stay open so the player can retry", setup.future.isDone(), is(false));
+        verifyNoInteractions(setup.preJoinDialogService);
+    }
+
+    @Test
+    public void shouldStorePreJoinRegistrationWhenCaptchaIsCorrectApartFromSpaces() throws Exception {
+        PreJoinRegisterSetup setup = new PreJoinRegisterSetup();
+        given(setup.registrationCaptchaManager.isCaptchaRequired("Bobby")).willReturn(true);
+        given(setup.registrationCaptchaManager.checkCode("Bobby", "a1b2c")).willReturn(true);
+        given(setup.validationService.validatePassword("hunter2", "Bobby"))
+            .willReturn(new ValidationService.ValidationResult());
+
+        setup.listener.onPlayerCustomClick(setup.submitEvent("a1b2c "));
+
+        verify(setup.preJoinDialogService).storePendingPasswordRegistration(SESSION_ID, "hunter2", null);
+        assertThat(setup.future.getNow("sentinel"), is((String) null));
     }
 
     @Test
@@ -858,6 +896,45 @@ public class PaperDialogFlowListenerTest {
             PlayerCustomClickEvent event = mock(PlayerCustomClickEvent.class);
             given(event.getCommonConnection()).willReturn(connection);
             given(event.getIdentifier()).willReturn(PaperDialogActionKeys.PRE_JOIN_LOGIN_SUBMIT);
+            given(event.getDialogResponseView()).willReturn(responseView);
+            return event;
+        }
+    }
+
+    private static final class PreJoinRegisterSetup {
+        final PaperDialogFlowListener listener = new PaperDialogFlowListener();
+        final CommonService commonService = mock(CommonService.class);
+        final Messages messages = mock(Messages.class);
+        final ValidationService validationService = mock(ValidationService.class);
+        final DialogWindowService dialogWindowService = mock(DialogWindowService.class);
+        final PreJoinDialogService preJoinDialogService = mock(PreJoinDialogService.class);
+        final RegistrationCaptchaManager registrationCaptchaManager = mock(RegistrationCaptchaManager.class);
+        final CompletableFuture<String> future = new CompletableFuture<>();
+        final PlayerConfigurationConnection connection = mockConnection("Bobby");
+
+        PreJoinRegisterSetup() throws Exception {
+            setField(listener, "commonService", commonService);
+            setField(listener, "messages", messages);
+            setField(listener, "validationService", validationService);
+            setField(listener, "dialogWindowService", dialogWindowService);
+            setField(listener, "preJoinDialogService", preJoinDialogService);
+            setField(listener, "registrationCaptchaManager", registrationCaptchaManager);
+            given(commonService.getProperty(RegistrationSettings.REGISTRATION_TYPE))
+                .willReturn(RegistrationType.PASSWORD);
+            given(commonService.getProperty(RegistrationSettings.REGISTER_SECOND_ARGUMENT))
+                .willReturn(RegisterSecondaryArgument.CONFIRMATION);
+            given(connection.getAudience()).willReturn(mock(Audience.class));
+            seedSession(listener, connection, "pendingRegisterResponses", future);
+        }
+
+        PlayerCustomClickEvent submitEvent(String captcha) {
+            DialogResponseView responseView = mock(DialogResponseView.class);
+            given(responseView.getText("password")).willReturn("hunter2");
+            given(responseView.getText("confirm")).willReturn("hunter2");
+            given(responseView.getText("captcha")).willReturn(captcha);
+            PlayerCustomClickEvent event = mock(PlayerCustomClickEvent.class);
+            given(event.getCommonConnection()).willReturn(connection);
+            given(event.getIdentifier()).willReturn(PaperDialogActionKeys.PRE_JOIN_REGISTER_SUBMIT);
             given(event.getDialogResponseView()).willReturn(responseView);
             return event;
         }

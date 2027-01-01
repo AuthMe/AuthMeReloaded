@@ -159,6 +159,8 @@ dialog:
     confirm_password: '&fConfirmer le mot de passe'
     email: '&fE-mail'
     confirm_email: '&fConfirmer l''e-mail'
+    captcha: '&fEnter this code: &e%captcha_code'
+    wrong_captcha: '&cWrong captcha, please enter the new code.'
     button: '&aS''inscrire'
     canceled: '&cVous avez annulé l''inscription.'
   two_factor:

@@ -1,5 +1,6 @@
 package fr.xephi.authme.service;
 
+import fr.xephi.authme.data.captcha.RegistrationCaptchaManager;
 import fr.xephi.authme.mail.EmailService;
 import fr.xephi.authme.message.MessageKey;
 import fr.xephi.authme.message.Messages;
@@ -31,6 +32,9 @@ public class DialogWindowService {
 
     @Inject
     private EmailService emailService;
+
+    @Inject
+    private RegistrationCaptchaManager registrationCaptchaManager;
 
     DialogWindowService() {
     }
@@ -114,9 +118,19 @@ public class DialogWindowService {
     public DialogWindowSpec createPreJoinRegisterDialog(String playerName,
                                                         RegistrationType type,
                                                         RegisterSecondaryArgument secondArg) {
-        return createRegisterDialogSpec(type, secondArg, key -> messages.retrieveSingle(playerName, key),
+        DialogWindowSpec dialog = createRegisterDialogSpec(type, secondArg,
+            key -> messages.retrieveSingle(playerName, key),
             commonService.getProperty(RegistrationSettings.PRE_JOIN_DIALOG_SHOW_CANCEL_BUTTON),
             commonService.getProperty(RegistrationSettings.PRE_JOIN_DIALOG_ALLOW_CLOSE_WITH_ESCAPE));
+        if (!registrationCaptchaManager.isCaptchaRequired(playerName)) {
+            return dialog;
+        }
+
+        // There is no chat to run /captcha in before the player has joined, so ask for the code in the dialog
+        String captchaCode = registrationCaptchaManager.getCaptchaCodeOrGenerateNew(playerName);
+        return dialog.withAdditionalInput(new DialogInputSpec("captcha",
+            messages.retrieveSingle(playerName, MessageKey.DIALOG_REGISTER_CAPTCHA, captchaCode),
+            DEFAULT_MAX_INPUT_LENGTH));
     }
 
     private DialogWindowSpec createLoginDialogSpec(Function<MessageKey, String> textResolver,
