@@ -14,6 +14,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import javax.mail.PasswordAuthentication;
+import javax.mail.Session;
 import java.util.Properties;
 
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -142,5 +144,31 @@ class SendMailSslTest {
         assertThat(mailProperties.getProperty("mail.smtp.auth.mechanisms"), equalTo("XOAUTH2"));
         assertThat(mailProperties.getProperty("mail.smtp.auth.plain.disable"), equalTo("true"));
         assertThat(mailProperties.getProperty(OAuth2SaslClientFactory.OAUTH_TOKEN_PROP), equalTo("oAuth2 token"));
+    }
+
+    @Test
+    void shouldLogInWithTokenAndCheckServerIdentityForOAuth2() throws EmailException {
+        // given
+        given(settings.getProperty(EmailSettings.SMTP_PORT)).willReturn(587);
+        given(settings.getProperty(EmailSettings.SMTP_HOST)).willReturn("mail.example.com");
+        given(settings.getProperty(EmailSettings.MAIL_ACCOUNT)).willReturn("sender@example.org");
+        given(settings.getProperty(EmailSettings.MAIL_ADDRESS)).willReturn("");
+        given(settings.getProperty(EmailSettings.MAIL_PASSWORD)).willReturn("pass1234");
+        given(settings.getProperty(EmailSettings.MAIL_SENDER_NAME)).willReturn("");
+        given(settings.getProperty(EmailSettings.RECOVERY_MAIL_SUBJECT)).willReturn("Recover password");
+        given(settings.getProperty(EmailSettings.OAUTH2_TOKEN)).willReturn("oauth-token");
+        given(settings.getProperty(EmailSettings.SSL_CHECK_SERVER_IDENTITY)).willReturn(true);
+        given(settings.getProperty(PluginSettings.LOG_LEVEL)).willReturn(LogLevel.INFO);
+
+        // when
+        HtmlEmail email = sendMailSsl.initializeMail("recipient@example.com");
+
+        // then
+        Session session = email.getMailSession();
+        PasswordAuthentication login =
+            session.requestPasswordAuthentication(null, 587, "smtp", null, "sender@example.org");
+        assertThat(login.getUserName(), equalTo("sender@example.org"));
+        assertThat(login.getPassword(), equalTo("oauth-token"));
+        assertThat(session.getProperty("mail.smtp.ssl.checkserveridentity"), equalTo("true"));
     }
 }

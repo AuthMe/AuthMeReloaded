@@ -7,6 +7,7 @@ import fr.xephi.authme.settings.Settings;
 import fr.xephi.authme.settings.properties.EmailSettings;
 import fr.xephi.authme.settings.properties.PluginSettings;
 import fr.xephi.authme.util.StringUtils;
+import org.apache.commons.mail.DefaultAuthenticator;
 import org.apache.commons.mail.EmailConstants;
 import org.apache.commons.mail.EmailException;
 import org.apache.commons.mail.HtmlEmail;
@@ -140,8 +141,11 @@ public class SendMailSsl {
                     mailProperties.setProperty("mail.smtp.sasl.mechanisms", "XOAUTH2");
                     mailProperties.setProperty("mail.smtp.auth.login.disable", "true");
                     mailProperties.setProperty("mail.smtp.auth.plain.disable", "true");
+                    mailProperties.setProperty("mail.smtp.ssl.checkserveridentity", Boolean.toString(checkServerIdentity));
                     mailProperties.setProperty(OAuth2SaslClientFactory.OAUTH_TOKEN_PROP, oAuth2Token);
-                    email.setMailSession(Session.getInstance(mailProperties));
+                    // JavaMail does not even connect without a password; for XOAUTH2 that is the token
+                    email.setMailSession(Session.getInstance(mailProperties,
+                        new DefaultAuthenticator(settings.getProperty(MAIL_ACCOUNT), oAuth2Token)));
                 } else {
                     email.setStartTLSEnabled(true);
                     email.setStartTLSRequired(true);
