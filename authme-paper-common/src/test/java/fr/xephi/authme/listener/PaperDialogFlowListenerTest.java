@@ -154,14 +154,14 @@ public class PaperDialogFlowListenerTest {
     }
 
     @Test
-    public void shouldStorePreJoinRegistrationWhenCaptchaIsCorrect() throws Exception {
+    public void shouldStorePreJoinRegistrationWhenCaptchaIsCorrectApartFromSpaces() throws Exception {
         PreJoinRegisterSetup setup = new PreJoinRegisterSetup();
         given(setup.registrationCaptchaManager.isCaptchaRequired("Bobby")).willReturn(true);
         given(setup.registrationCaptchaManager.checkCode("Bobby", "a1b2c")).willReturn(true);
         given(setup.validationService.validatePassword("hunter2", "Bobby"))
             .willReturn(new ValidationService.ValidationResult());
 
-        setup.listener.onPlayerCustomClick(setup.submitEvent("a1b2c"));
+        setup.listener.onPlayerCustomClick(setup.submitEvent("a1b2c "));
 
         verify(setup.preJoinDialogService).storePendingPasswordRegistration(SESSION_ID, "hunter2", null);
         assertThat(setup.future.getNow("sentinel"), is((String) null));

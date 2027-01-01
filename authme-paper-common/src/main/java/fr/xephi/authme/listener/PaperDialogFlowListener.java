@@ -362,8 +362,9 @@ public class PaperDialogFlowListener implements Listener {
             return;
         }
 
+        String captcha = dialogResponseView.getText("captcha");
         if (registrationCaptchaManager.isCaptchaRequired(playerName)
-            && !registrationCaptchaManager.checkCode(playerName, dialogResponseView.getText("captcha"))) {
+            && !registrationCaptchaManager.checkCode(playerName, captcha == null ? null : captcha.trim())) {
             showRegisterDialogWithError(connection, playerName,
                 messages.retrieveSingle(playerName, MessageKey.DIALOG_REGISTER_WRONG_CAPTCHA));
             return;

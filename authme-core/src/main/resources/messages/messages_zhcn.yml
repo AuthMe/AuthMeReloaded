@@ -156,6 +156,8 @@ dialog:
     confirm_password: '&f确认密码'
     email: '&f电子邮件'
     confirm_email: '&f确认电子邮件'
+    captcha: '&fEnter this code: &e%captcha_code'
+    wrong_captcha: '&cWrong captcha, please enter the new code.'
     button: '&a注册'
     canceled: '&cYou have canceled the registration.'
   two_factor:

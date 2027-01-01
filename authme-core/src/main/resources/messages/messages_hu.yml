@@ -156,6 +156,8 @@ dialog:
     confirm_password: '&fJelszó megerősítése'
     email: '&fE-mail cím'
     confirm_email: '&fE-mail cím megerősítése'
+    captcha: '&fEnter this code: &e%captcha_code'
+    wrong_captcha: '&cWrong captcha, please enter the new code.'
     button: '&aRegisztráció'
     canceled: '&cYou have canceled the registration.'
   two_factor:

@@ -166,6 +166,8 @@ dialog:
     confirm_password: '&fСерсүзне раслау'
     email: '&fЭлектрон почтасы'
     confirm_email: '&fЭлектрон почтасын раслау'
+    captcha: '&fEnter this code: &e%captcha_code'
+    wrong_captcha: '&cWrong captcha, please enter the new code.'
     button: '&aТеркәлү'
     canceled: '&cСез теркәлүне баш тарттыгыз.'
   two_factor:

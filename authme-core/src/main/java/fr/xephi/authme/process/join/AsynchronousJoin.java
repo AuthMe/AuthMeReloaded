@@ -359,13 +359,15 @@ public class AsynchronousJoin implements AsynchronousProcess {
             return;
         }
 
-        if (isAuthAvailable) {
-            dialogAdapter.showLoginDialog(player, dialogWindowService.createLoginDialog(player));
-        } else if (registrationCaptchaManager.isCaptchaRequired(player.getName())) {
+        if (!isAuthAvailable && registrationCaptchaManager.isCaptchaRequired(player.getName())) {
             // /register refuses until the captcha is solved; CaptchaCommand shows the dialog afterwards
             service.send(player, MessageKey.CAPTCHA_FOR_REGISTRATION_REQUIRED,
                 registrationCaptchaManager.getCaptchaCodeOrGenerateNew(player.getName()));
             return;
+        }
+
+        if (isAuthAvailable) {
+            dialogAdapter.showLoginDialog(player, dialogWindowService.createLoginDialog(player));
         } else {
             RegistrationType registrationType = service.getProperty(RegistrationSettings.REGISTRATION_TYPE);
             RegisterSecondaryArgument secondArg = service.getProperty(RegistrationSettings.REGISTER_SECOND_ARGUMENT);
