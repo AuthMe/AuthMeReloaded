@@ -293,7 +293,9 @@ public class PostgreSqlDataSource extends AbstractSqlDataSource implements SqlCo
 
     @Override
     public boolean saveAuth(PlayerAuth auth) {
-        super.saveAuth(auth);
+        if (!super.saveAuth(auth)) {
+            return false;
+        }
 
         try (Connection con = getConnection()) {
             if (!columnOthers.isEmpty()) {

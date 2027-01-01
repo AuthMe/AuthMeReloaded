@@ -331,7 +331,9 @@ public class MySQL extends AbstractSqlDataSource implements SqlConnectionSource 
 
     @Override
     public boolean saveAuth(PlayerAuth auth) {
-        super.saveAuth(auth);
+        if (!super.saveAuth(auth)) {
+            return false;
+        }
 
         try (Connection con = getConnection()) {
             if (!columnOthers.isEmpty()) {
