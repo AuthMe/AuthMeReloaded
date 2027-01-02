@@ -36,8 +36,8 @@ public final class ProtectionSettings implements SettingsHolder {
         newProperty("Protection.geoIpDatabase.licenseKey", "");
 
     @Comment({
-        "Countries allowed to join the server and register. For country codes, see",
-        "https://dev.maxmind.com/geoip/legacy/codes/iso3166/",
+        "Countries allowed to join the server and register. Use the ISO-alpha2 Code column at",
+        "https://unstats.un.org/unsd/methodology/m49/overview/",
         "Use \"LOCALHOST\" for local addresses.",
         "PLEASE USE QUOTES!"})
     public static final Property<List<String>> COUNTRIES_WHITELIST =

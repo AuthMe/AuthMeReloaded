@@ -497,8 +497,8 @@ Protection:
         clientId: ''
         # The MaxMind licenseKey used to download the GeoIp database.
         licenseKey: ''
-    # Countries allowed to join the server and register. For country codes, see
-    # https://dev.maxmind.com/geoip/legacy/codes/iso3166/
+    # Countries allowed to join the server and register. Use the ISO-alpha2 Code column at
+    # https://unstats.un.org/unsd/methodology/m49/overview/
     # Use "LOCALHOST" for local addresses.
     # PLEASE USE QUOTES!
     countries: 
